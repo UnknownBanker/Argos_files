@@ -96,6 +96,7 @@ fun ArgosApp() {
     var isWorking by remember { mutableStateOf(false) }
     var transferJob by remember { mutableStateOf<Job?>(null) }
     var transferProgress by remember { mutableStateOf("") }
+    var transferProgressFraction by remember { mutableStateOf(0f) }
     var menuFile by remember { mutableStateOf<DocumentFile?>(null) }
     var dialogFile by remember { mutableStateOf<DocumentFile?>(null) }
     var dialogAction by remember { mutableStateOf("") }
@@ -225,6 +226,7 @@ fun ArgosApp() {
                 scope.launch {
                     isWorking = true
                     transferJob = currentCoroutineContext()[Job]
+                    transferProgressFraction = 0f
                     val result = runCatching {
                         val failures = mutableListOf<String>()
                         var completed = 0
@@ -234,7 +236,12 @@ fun ArgosApp() {
                             try {
                                 withContext(Dispatchers.IO) {
                                     val onProgress: (Long, Long) -> Unit = { copied, total ->
-                                        transferProgress = "${index + 1}/${sources.size} · ${source.name ?: "item"} · ${formatBytes(copied)} / ${formatBytes(total)}"
+                                        scope.launch {
+                                            transferProgress = "${index + 1}/${sources.size} · ${source.name ?: "item"} · ${formatBytes(copied)} / ${formatBytes(total)}"
+                                            transferProgressFraction = if (total > 0L) {
+                                                (copied.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
+                                            } else 1f
+                                        }
                                     }
                                     if (action == "Copy") SafFileOperations.copy(context.contentResolver, source, destination, onProgress)
                                     else SafFileOperations.move(context.contentResolver, source, destination, onProgress)
@@ -251,6 +258,7 @@ fun ArgosApp() {
                     withContext(NonCancellable) {
                         transferJob = null
                         transferProgress = ""
+                        transferProgressFraction = 0f
                         isWorking = false
                         result.onSuccess {
                             snackbarHostState.showSnackbar(if (sources.size == 1) {
@@ -531,6 +539,10 @@ fun ArgosApp() {
                     Column(Modifier.weight(1f)) {
                         Text("File operation in progress…")
                         if (transferProgress.isNotBlank()) Text(transferProgress, style = MaterialTheme.typography.labelSmall)
+                        LinearProgressIndicator(
+                            progress = { transferProgressFraction },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                     TextButton(onClick = { transferJob?.cancel() }) { Text("Cancel") }
                 }
