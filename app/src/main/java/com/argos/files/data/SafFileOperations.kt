@@ -37,7 +37,7 @@ object SafFileOperations {
         var copiedBytes = 0L
         var lastReportedBytes = 0L
         onProgress(0L, totalBytes)
-        val result = copyEntry(resolver, source, destination, totalBytes) { delta ->
+        val result = copyEntry(resolver, source, destination) { delta ->
             copiedBytes = (copiedBytes + delta).coerceAtMost(totalBytes)
             if (copiedBytes - lastReportedBytes >= 256 * 1024L) {
                 lastReportedBytes = copiedBytes
@@ -105,7 +105,6 @@ object SafFileOperations {
         resolver: ContentResolver,
         source: DocumentFile,
         parent: DocumentFile,
-        totalBytes: Long,
         onBytesCopied: (Long) -> Unit
     ): DocumentFile? {
         currentCoroutineContext().ensureActive()
@@ -124,7 +123,7 @@ object SafFileOperations {
             try {
                 for (child in entries) {
                     currentCoroutineContext().ensureActive()
-                    if (copyEntry(resolver, child, target, totalBytes, onBytesCopied) == null) {
+                    if (copyEntry(resolver, child, target, onBytesCopied) == null) {
                         deleteTree(target)
                         return null
                     }
