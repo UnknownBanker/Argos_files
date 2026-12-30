@@ -13,11 +13,7 @@ import kotlinx.coroutines.ensureActive
 object SafFileOperations {
 
     fun rename(source: DocumentFile, requestedName: String): Boolean {
-        val name = requestedName.trim()
-        require(name.isNotEmpty() && name != "." && name != "..") { "वैध नाव द्या." }
-        require('/' !in name && '\\' !in name && name.none { it.isISOControl() }) {
-            "नावात अवैध अक्षरे वापरता येत नाहीत."
-        }
+        val name = validateFileName(requestedName)
         val siblings = source.parentFile?.listFiles().orEmpty()
         require(siblings.none { it.uri != source.uri && it.name.equals(name, ignoreCase = true) }) {
             "या नावाची फाइल किंवा फोल्डर आधीपासून आहे."
@@ -41,6 +37,7 @@ object SafFileOperations {
             "फोल्डर स्वतःच्या आत हलवता येत नाही."
         }
         val copied = copy(resolver, source, destination)
+        currentCoroutineContext().ensureActive()
         if (!source.delete()) error("कॉपी झाली; पण मूळ आयटम हटवता आला नाही. दोन्ही प्रती तपासा.")
         return copied
     }
@@ -77,12 +74,17 @@ object SafFileOperations {
                 deleteTree(target)
                 return null
             }
-            for (child in entries) {
-                currentCoroutineContext().ensureActive()
-                if (copyEntry(resolver, child, target) == null) {
-                    deleteTree(target)
-                    return null
+            try {
+                for (child in entries) {
+                    currentCoroutineContext().ensureActive()
+                    if (copyEntry(resolver, child, target) == null) {
+                        deleteTree(target)
+                        return null
+                    }
                 }
+            } catch (cancelled: CancellationException) {
+                deleteTree(target)
+                throw cancelled
             }
             return target
         }
@@ -132,4 +134,14 @@ object SafFileOperations {
             index++
         }
     }
+}
+
+/** Validates and normalizes a user-provided file or folder name. */
+internal fun validateFileName(requestedName: String): String {
+    val name = requestedName.trim()
+    require(name.isNotEmpty() && name != "." && name != "..") { "वैध नाव द्या." }
+    require('/' !in name && '\\' !in name && name.none { it.isISOControl() }) {
+        "नावात अवैध अक्षरे वापरता येत नाहीत."
+    }
+    return name
 }
