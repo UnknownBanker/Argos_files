@@ -215,7 +215,7 @@ fun ArgosApp() {
         AlertDialog(
             onDismissRequest = { if (!isWorking) showBatchDeleteDialog = false },
             title = { Text("निवडलेले आयटम हटवायचे?") },
-            text = { Text("\${selectedUris.size} आयटम कायमचे हटवले जातील.") },
+            text = { Text("${selectedUris.size} आयटम कायमचे हटवले जातील.") },
             confirmButton = {
                 TextButton(enabled = !isWorking, onClick = {
                     val targets = children.filter { it.uri.toString() in selectedUris }
@@ -231,8 +231,8 @@ fun ArgosApp() {
                         selectedUris.clear()
                         selectionMode = false
                         snackbarHostState.showSnackbar(
-                            if (failed == 0) "\${deleted} आयटम हटवले."
-                            else "\${deleted} हटवले; \${failed} हटवता आले नाहीत."
+                            if (failed == 0) "${deleted} आयटम हटवले."
+                            else "${deleted} हटवले; ${failed} हटवता आले नाहीत."
                         )
                         refreshFolder()
                     }
