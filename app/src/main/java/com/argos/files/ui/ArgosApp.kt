@@ -408,9 +408,23 @@ fun ArgosApp() {
                 }
             }
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("फाइल्स आणि फोल्डर्स", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (selectionMode) "${selectedUris.size} निवडले" else "फाइल्स आणि फोल्डर्स",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
                 Spacer(Modifier.weight(1f))
-                Text("${children.size} आयटम", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (selectionMode) {
+                    TextButton(onClick = {
+                        val visibleKeys = visibleChildren.map { it.uri.toString() }
+                        if (visibleKeys.all { it in selectedUris }) selectedUris.removeAll(visibleKeys.toSet())
+                        else visibleKeys.filterNot { it in selectedUris }.forEach { selectedUris.add(it) }
+                    }, enabled = visibleChildren.isNotEmpty()) {
+                        Text(if (visibleChildren.all { it.uri.toString() in selectedUris }) "निवड रद्द" else "सर्व निवडा")
+                    }
+                } else {
+                    Text("${children.size} आयटम", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             if (currentFolder != null) {
                 OutlinedTextField(
