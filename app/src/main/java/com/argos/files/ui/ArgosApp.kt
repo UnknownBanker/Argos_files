@@ -122,7 +122,7 @@ fun ArgosApp() {
                 children.clear()
                 children.addAll(result.getOrDefault(emptyList()))
             } else {
-                snackbarHostState.showSnackbar("फोल्डरमधील फाइल्स वाचता आल्या नाहीत.")
+                snackbarHostState.showSnackbar("Unable to read files in this folder.")
             }
             isLoading = false
         }
@@ -141,11 +141,11 @@ fun ArgosApp() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         try {
-            context.startActivity(Intent.createChooser(intent, "फाइल शेअर करा"))
+            context.startActivity(Intent.createChooser(intent, "Share file"))
         } catch (_: android.content.ActivityNotFoundException) {
-            scope.launch { snackbarHostState.showSnackbar("शेअर करण्यासाठी ॲप उपलब्ध नाही.") }
+            scope.launch { snackbarHostState.showSnackbar("No app is available to share this file.") }
         } catch (_: SecurityException) {
-            scope.launch { snackbarHostState.showSnackbar("या फाइलसाठी शेअर परवानगी उपलब्ध नाही.") }
+            scope.launch { snackbarHostState.showSnackbar("Share permission is unavailable for this file.") }
         }
     }
 
@@ -155,11 +155,11 @@ fun ArgosApp() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         try {
-            context.startActivity(Intent.createChooser(intent, "फाइल उघडा"))
+            context.startActivity(Intent.createChooser(intent, "Open file"))
         } catch (_: android.content.ActivityNotFoundException) {
-            scope.launch { snackbarHostState.showSnackbar("ही फाइल उघडण्यासाठी योग्य ॲप उपलब्ध नाही.") }
+            scope.launch { snackbarHostState.showSnackbar("No compatible app is available to open this file.") }
         } catch (_: SecurityException) {
-            scope.launch { snackbarHostState.showSnackbar("या फाइलसाठी प्रवेश परवानगी उपलब्ध नाही.") }
+            scope.launch { snackbarHostState.showSnackbar("Access permission is unavailable for this file.") }
         }
     }
 
@@ -188,20 +188,20 @@ fun ArgosApp() {
                         var completed = 0
                         sources.forEachIndexed { index, source ->
                             currentCoroutineContext().ensureActive()
-                            transferProgress = "${index + 1}/${sources.size} · ${source.name ?: "आयटम"}"
+                            transferProgress = "${index + 1}/${sources.size} · ${source.name ?: "item"}"
                             try {
                                 withContext(Dispatchers.IO) {
-                                    if (action == "कॉपी") SafFileOperations.copy(context.contentResolver, source, destination)
+                                    if (action == "Copy") SafFileOperations.copy(context.contentResolver, source, destination)
                                     else SafFileOperations.move(context.contentResolver, source, destination)
                                 }
                                 completed++
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (error: Exception) {
-                                failures += (source.name ?: "आयटम") + ": " + (error.message ?: "अयशस्वी")
+                                failures += (source.name ?: "item") + ": " + (error.message ?: "failed")
                             }
                         }
-                        if (failures.isNotEmpty()) error("$completed/${sources.size} पूर्ण. अयशस्वी: " + failures.joinToString("\n"))
+                        if (failures.isNotEmpty()) error("$completed/${sources.size} completed. Failed: " + failures.joinToString("\n"))
                     }
                     withContext(NonCancellable) {
                         transferJob = null
@@ -209,11 +209,11 @@ fun ArgosApp() {
                         isWorking = false
                         result.onSuccess {
                             snackbarHostState.showSnackbar(if (sources.size == 1) {
-                                if (action == "कॉपी") "कॉपी पूर्ण झाली." else "हलवणे पूर्ण झाले."
-                            } else "${sources.size} आयटम ${if (action == "कॉपी") "कॉपी" else "हलवले"}.")
+                                if (action == "Copy") "Copy completed." else "Move completed."
+                            } else "${sources.size} item ${if (action == "Copy") "Copy" else "moved"}.")
                             refreshFolder()
                         }.onFailure {
-                            snackbarHostState.showSnackbar(if (it is CancellationException) "ऑपरेशन रद्द केले." else it.message ?: "ही क्रिया पूर्ण करता आली नाही.")
+                            snackbarHostState.showSnackbar(if (it is CancellationException) "Operation cancelled." else it.message ?: "Unable to complete this operation.")
                             refreshFolder()
                         }
                     }
@@ -257,8 +257,8 @@ fun ArgosApp() {
     if (showBatchDeleteDialog) {
         AlertDialog(
             onDismissRequest = { if (!isWorking) showBatchDeleteDialog = false },
-            title = { Text("निवडलेले आयटम हटवायचे?") },
-            text = { Text("${selectedUris.size} आयटम कायमचे हटवले जातील.") },
+            title = { Text("Delete selected items?") },
+            text = { Text("${selectedUris.size} item will be permanently deleted.") },
             confirmButton = {
                 TextButton(enabled = !isWorking, onClick = {
                     val targets = children.filter { it.uri.toString() in selectedUris }
@@ -274,38 +274,38 @@ fun ArgosApp() {
                         selectedUris.clear()
                         selectionMode = false
                         snackbarHostState.showSnackbar(
-                            if (failed == 0) "${deleted} आयटम हटवले."
-                            else "${deleted} हटवले; ${failed} हटवता आले नाहीत."
+                            if (failed == 0) "${deleted} item deleted."
+                            else "${deleted} हटवले; ${failed} could not be deleted."
                         )
                         refreshFolder()
                     }
-                }) { Text("हटवा") }
+                }) { Text("Delete") }
             },
             dismissButton = {
-                TextButton(enabled = !isWorking, onClick = { showBatchDeleteDialog = false }) { Text("रद्द करा") }
+                TextButton(enabled = !isWorking, onClick = { showBatchDeleteDialog = false }) { Text("Cancel") }
             }
         )
     }
 
     if (detailsFile != null) {
         val file = detailsFile!!
-        val size = if (file.isDirectory) "फोल्डर" else formatFileSize(file.length())
+        val size = if (file.isDirectory) "Folder" else formatFileSize(file.length())
         val modified = file.lastModified().takeIf { it > 0L }?.let {
             android.text.format.DateFormat.format("dd MMM yyyy, HH:mm", it).toString()
-        } ?: "उपलब्ध नाही"
+        } ?: "Unavailable"
         AlertDialog(
             onDismissRequest = { detailsFile = null },
-            title = { Text(file.name ?: "आयटमची माहिती") },
+            title = { Text(file.name ?: "Item details") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("प्रकार: ${if (file.isDirectory) "फोल्डर" else file.type ?: "अज्ञात"}")
-                    Text("आकार: $size")
-                    Text("बदलण्याची तारीख: $modified")
-                    Text("वाचता येईल: ${if (file.canRead()) "होय" else "नाही"}")
-                    Text("बदलता येईल: ${if (file.canWrite()) "होय" else "नाही"}")
+                    Text("Type: ${if (file.isDirectory) "Folder" else file.type ?: "Unknown"}")
+                    Text("Size: $size")
+                    Text("Modified: $modified")
+                    Text("Readable: ${if (file.canRead()) "Yes" else "No"}")
+                    Text("Writable: ${if (file.canWrite()) "Yes" else "No"}")
                 }
             },
-            confirmButton = { TextButton(onClick = { detailsFile = null }) { Text("बंद करा") } }
+            confirmButton = { TextButton(onClick = { detailsFile = null }) { Text("Close") } }
         )
     }
 
@@ -314,13 +314,13 @@ fun ArgosApp() {
         when (dialogAction) {
             "rename" -> AlertDialog(
                 onDismissRequest = { dialogFile = null },
-                title = { Text("नाव बदला") },
+                title = { Text("Rename") },
                 text = {
                     OutlinedTextField(
                         value = renameValue,
                         onValueChange = { renameValue = it },
                         singleLine = true,
-                        label = { Text("नवीन नाव") }
+                        label = { Text("New name") }
                     )
                 },
                 confirmButton = {
@@ -333,20 +333,20 @@ fun ArgosApp() {
                             isWorking = false
                             dialogFile = null
                             result.onSuccess { ok ->
-                                snackbarHostState.showSnackbar(if (ok) "नाव बदलले." else "नाव बदलता आले नाही.")
+                                snackbarHostState.showSnackbar(if (ok) "Name changed." else "Unable to rename item.")
                                 refreshFolder()
                             }.onFailure {
-                                snackbarHostState.showSnackbar(it.message ?: "नाव बदलता आले नाही.")
+                                snackbarHostState.showSnackbar(it.message ?: "Unable to rename item.")
                             }
                         }
-                    }) { Text("बदला") }
+                    }) { Text("Rename") }
                 },
-                dismissButton = { TextButton(onClick = { dialogFile = null }) { Text("रद्द करा") } }
+                dismissButton = { TextButton(onClick = { dialogFile = null }) { Text("Cancel") } }
             )
             "delete" -> AlertDialog(
                 onDismissRequest = { dialogFile = null },
-                title = { Text("हटवायचे आहे?") },
-                text = { Text("${target.name ?: "निवडलेला आयटम"} कायमचा हटवला जाईल.") },
+                title = { Text("Delete item?") },
+                text = { Text("${target.name ?: "Selected item"} कायमचा हटवला जाईल.") },
                 confirmButton = {
                     TextButton(enabled = !isWorking, onClick = {
                         scope.launch {
@@ -357,15 +357,15 @@ fun ArgosApp() {
                             isWorking = false
                             dialogFile = null
                             result.onSuccess { ok ->
-                                snackbarHostState.showSnackbar(if (ok) "आयटम हटवला." else "आयटम हटवता आला नाही.")
+                                snackbarHostState.showSnackbar(if (ok) "Item deleted." else "Unable to delete item.")
                                 refreshFolder()
                             }.onFailure {
-                                snackbarHostState.showSnackbar(it.message ?: "हटवता आले नाही.")
+                                snackbarHostState.showSnackbar(it.message ?: "Unable to delete item.")
                             }
                         }
-                    }) { Text("हटवा") }
+                    }) { Text("Delete") }
                 },
-                dismissButton = { TextButton(onClick = { dialogFile = null }) { Text("रद्द करा") } }
+                dismissButton = { TextButton(onClick = { dialogFile = null }) { Text("Cancel") } }
             )
         }
     }
@@ -378,7 +378,7 @@ fun ArgosApp() {
                     Column {
                         Text("Argos Files", fontWeight = FontWeight.SemiBold)
                         Text(
-                            currentFolder?.name ?: "तुमच्या फाइल्स, तुमच्या नियंत्रणात",
+                            currentFolder?.name ?: "Your files, under your control",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -390,20 +390,20 @@ fun ArgosApp() {
                             folderStack.removeAt(folderStack.lastIndex)
                             folderStack.lastOrNull()?.let { showFolder(it, addToStack = false) }
                         }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "मागे")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                         }
                     }
                 },
                 actions = {
                     if (currentFolder != null && selectionMode && selectedUris.isNotEmpty()) {
-                        IconButton(onClick = { startBatchTransfer("कॉपी") }, enabled = !isWorking) {
-                            Icon(Icons.Default.Folder, contentDescription = "निवडलेले कॉपी करा")
+                        IconButton(onClick = { startBatchTransfer("Copy") }, enabled = !isWorking) {
+                            Icon(Icons.Default.Folder, contentDescription = "Copy selected items")
                         }
-                        IconButton(onClick = { startBatchTransfer("हलवा") }, enabled = !isWorking) {
-                            Icon(Icons.Default.FolderOpen, contentDescription = "निवडलेले हलवा")
+                        IconButton(onClick = { startBatchTransfer("Move") }, enabled = !isWorking) {
+                            Icon(Icons.Default.FolderOpen, contentDescription = "Move selected items")
                         }
                         IconButton(onClick = { showBatchDeleteDialog = true }, enabled = !isWorking) {
-                            Icon(Icons.Default.Delete, contentDescription = "निवडलेले हटवा")
+                            Icon(Icons.Default.Delete, contentDescription = "Delete selected items")
                         }
                     }
                     if (currentFolder != null) {
@@ -411,11 +411,11 @@ fun ArgosApp() {
                             selectionMode = !selectionMode
                             selectedUris.clear()
                         }) {
-                            Icon(Icons.Default.CheckBox, contentDescription = if (selectionMode) "निवड रद्द करा" else "अनेक आयटम निवडा")
+                            Icon(Icons.Default.CheckBox, contentDescription = if (selectionMode) "Clear selection" else "Select multiple items")
                         }
                     }
                     IconButton(onClick = { folderPicker.launch(null) }, enabled = !isWorking) {
-                        Icon(Icons.Default.FolderOpen, contentDescription = "फोल्डर निवडा")
+                        Icon(Icons.Default.FolderOpen, contentDescription = "Choose folder")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -438,19 +438,19 @@ fun ArgosApp() {
                 ) {
                     Icon(Icons.Default.Storage, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
                     Column(Modifier.weight(1f)) {
-                        Text("स्टोरेज ब्राउझर", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Storage browser", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "फोल्डर निवडून फाइल्स पाहणे सुरू करा.",
+                            "Choose a folder to browse your files.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     }
-                    Button(onClick = { folderPicker.launch(null) }) { Text("निवडा") }
+                    Button(onClick = { folderPicker.launch(null) }) { Text("Choose") }
                 }
             }
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (selectionMode) "${selectedUris.size} निवडले" else "फाइल्स आणि फोल्डर्स",
+                    if (selectionMode) "${selectedUris.size} selected" else "Files and folders",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -461,10 +461,10 @@ fun ArgosApp() {
                         if (visibleKeys.all { it in selectedUris }) selectedUris.removeAll(visibleKeys.toSet())
                         else visibleKeys.filterNot { it in selectedUris }.forEach { selectedUris.add(it) }
                     }, enabled = visibleChildren.isNotEmpty()) {
-                        Text(if (visibleChildren.all { it.uri.toString() in selectedUris }) "निवड रद्द" else "सर्व निवडा")
+                        Text(if (visibleChildren.all { it.uri.toString() in selectedUris }) "Deselect all" else "Select all")
                     }
                 } else {
-                    Text("${children.size} आयटम", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${children.size} item", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (currentFolder != null) {
@@ -474,17 +474,17 @@ fun ArgosApp() {
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    label = { Text("या फोल्डरमध्ये शोधा") }
+                    label = { Text("Search this folder") }
                 )
             }
             if (isWorking) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     CircularProgressIndicator()
                     Column(Modifier.weight(1f)) {
-                        Text("फाइल ऑपरेशन सुरू आहे…")
+                        Text("File operation in progress…")
                         if (transferProgress.isNotBlank()) Text(transferProgress, style = MaterialTheme.typography.labelSmall)
                     }
-                    TextButton(onClick = { transferJob?.cancel() }) { Text("रद्द करा") }
+                    TextButton(onClick = { transferJob?.cancel() }) { Text("Cancel") }
                 }
             }
             if (currentFolder == null) {
@@ -496,9 +496,9 @@ fun ArgosApp() {
                     Column(modifier = Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.height(12.dp))
-                        Text("अजून फोल्डर निवडलेला नाही", style = MaterialTheme.typography.titleMedium)
+                        Text("No folder selected", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Android च्या सुरक्षित फोल्डर निवड सुविधेद्वारे प्रवेश द्या.",
+                            "Grant access using Android's secure folder picker.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -507,9 +507,9 @@ fun ArgosApp() {
             } else if (isLoading) {
                 CircularProgressIndicator(modifier = Modifier.padding(24.dp))
             } else if (children.isEmpty()) {
-                Text("हा फोल्डर रिकामा आहे.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("This folder is empty.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (visibleChildren.isEmpty()) {
-                Text("जुळणारे आयटम आढळले नाहीत.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("No matching items found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -538,9 +538,9 @@ fun ArgosApp() {
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                                 Column(Modifier.weight(1f)) {
-                                    Text(file.name ?: "नाव नसलेली फाइल", style = MaterialTheme.typography.bodyLarge)
+                                    Text(file.name ?: "Unnamed file", style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        if (file.isDirectory) "फोल्डर" else file.type ?: "फाइल",
+                                        if (file.isDirectory) "Folder" else file.type ?: "File",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -557,37 +557,37 @@ fun ArgosApp() {
                                 )
                             } else androidx.compose.foundation.layout.Box {
                                 IconButton(onClick = { menuFile = file }) {
-                                    Icon(Icons.Default.MoreVert, contentDescription = "अधिक पर्याय")
+                                    Icon(Icons.Default.MoreVert, contentDescription = "More options")
                                 }
                                 DropdownMenu(
                                     expanded = menuFile?.uri == file.uri,
                                     onDismissRequest = { menuFile = null }
                                 ) {
-                                    DropdownMenuItem(text = { Text("माहिती") }, onClick = {
+                                    DropdownMenuItem(text = { Text("Details") }, onClick = {
                                         menuFile = null
                                         detailsFile = file
                                     })
                                     if (!file.isDirectory) {
-                                        DropdownMenuItem(text = { Text("शेअर करा") }, onClick = {
+                                        DropdownMenuItem(text = { Text("Share") }, onClick = {
                                             menuFile = null
                                             shareFile(file)
                                         })
                                     }
-                                    DropdownMenuItem(text = { Text("नाव बदला") }, onClick = {
+                                    DropdownMenuItem(text = { Text("Rename") }, onClick = {
                                         menuFile = null
                                         dialogFile = file
                                         dialogAction = "rename"
                                         renameValue = file.name.orEmpty()
                                     })
-                                    DropdownMenuItem(text = { Text("कॉपी करा") }, onClick = {
+                                    DropdownMenuItem(text = { Text("Copy") }, onClick = {
                                         menuFile = null
-                                        startTransfer(file, "कॉपी")
+                                        startTransfer(file, "Copy")
                                     })
-                                    DropdownMenuItem(text = { Text("हलवा") }, onClick = {
+                                    DropdownMenuItem(text = { Text("Move") }, onClick = {
                                         menuFile = null
-                                        startTransfer(file, "हलवा")
+                                        startTransfer(file, "Move")
                                     })
-                                    DropdownMenuItem(text = { Text("हटवा") }, onClick = {
+                                    DropdownMenuItem(text = { Text("Delete") }, onClick = {
                                         menuFile = null
                                         dialogFile = file
                                         dialogAction = "delete"
@@ -603,7 +603,7 @@ fun ArgosApp() {
 }
 
 private fun formatFileSize(bytes: Long): String {
-    if (bytes < 0L) return "उपलब्ध नाही"
+    if (bytes < 0L) return "Unavailable"
     if (bytes < 1024L) return "$bytes B"
     val units = listOf("KB", "MB", "GB", "TB")
     var value = bytes.toDouble()

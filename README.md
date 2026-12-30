@@ -79,7 +79,3 @@ Material Files and Amaze File Manager are GPL-3.0 projects. They are used only a
 ## Development status
 
 This repository contains an evolving application foundation, not a feature-complete file manager. Archive, search, tabs, network storage, root access and advanced file viewers remain planned work and must be implemented and tested before being advertised as available.
-
-
-### फाइल माहिती
-अधिक पर्यायांमधून MIME प्रकार, आकार, शेवटची बदलण्याची वेळ आणि उपलब्ध वाचन/लेखन परवानग्या पाहता येतात.

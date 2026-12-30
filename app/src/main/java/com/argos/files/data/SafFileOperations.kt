@@ -16,7 +16,7 @@ object SafFileOperations {
         val name = validateFileName(requestedName)
         val siblings = source.parentFile?.listFiles().orEmpty()
         require(siblings.none { it.uri != source.uri && it.name.equals(name, ignoreCase = true) }) {
-            "या नावाची फाइल किंवा फोल्डर आधीपासून आहे."
+            "A file or folder with this name already exists."
         }
         return source.renameTo(name)
     }
@@ -24,24 +24,24 @@ object SafFileOperations {
     fun delete(source: DocumentFile): Boolean = source.delete()
 
     suspend fun copy(resolver: ContentResolver, source: DocumentFile, destination: DocumentFile): DocumentFile {
-        require(destination.isDirectory && destination.canWrite()) { "निवडलेल्या ठिकाणी लिहिता येत नाही." }
+        require(destination.isDirectory && destination.canWrite()) { "The selected destination is not writable." }
         require(!source.isDirectory || !isSameOrDescendant(source, destination)) {
-            "फोल्डर स्वतःच्या आत कॉपी करता येत नाही."
+            "A folder cannot be copied into itself."
         }
         return copyEntry(resolver, source, destination)
-            ?: error("कॉपी करता आली नाही: ${source.name.orEmpty()}")
+            ?: error("Unable to copy: ${source.name.orEmpty()}")
     }
 
     suspend fun move(resolver: ContentResolver, source: DocumentFile, destination: DocumentFile): DocumentFile {
         require(!source.isDirectory || !isSameOrDescendant(source, destination)) {
-            "फोल्डर स्वतःच्या आत हलवता येत नाही."
+            "A folder cannot be moved into itself."
         }
         // Moving an item into its current parent must be a no-op, not a copy-and-rename.
         if (source.parentFile?.uri == destination.uri) return source
 
         val copied = copy(resolver, source, destination)
         currentCoroutineContext().ensureActive()
-        if (!source.delete()) error("कॉपी झाली; पण मूळ आयटम हटवता आला नाही. दोन्ही प्रती तपासा.")
+        if (!source.delete()) error("The copy succeeded, but the original item could not be deleted. Check both copies.")
         return copied
     }
 
@@ -70,7 +70,7 @@ object SafFileOperations {
 
     private suspend fun copyEntry(resolver: ContentResolver, source: DocumentFile, parent: DocumentFile): DocumentFile? {
         currentCoroutineContext().ensureActive()
-        val name = uniqueName(parent, source.name ?: "नवीन आयटम", source.isDirectory)
+        val name = uniqueName(parent, source.name ?: "New item", source.isDirectory)
         if (source.isDirectory) {
             val target = parent.createDirectory(name) ?: return null
             val entries = runCatching { source.listFiles().toList() }.getOrElse {
@@ -102,8 +102,8 @@ object SafFileOperations {
                         if (count < 0) break
                         output.write(buffer, 0, count)
                     }
-                } ?: error("गंतव्य उघडता आले नाही.")
-            } ?: error("स्रोत उघडता आला नाही.")
+                } ?: error("Unable to open destination.")
+            } ?: error("Unable to open source.")
             true
         } catch (cancelled: CancellationException) {
             target.delete()
@@ -132,7 +132,7 @@ object SafFileOperations {
         val extension = if (hasExtension) original.substring(dot) else ""
         var index = 1
         while (true) {
-            val candidate = "$base (कॉपी $index)$extension"
+            val candidate = "$base  (Copy $index)$extension"
             if (existing.none { it.equals(candidate, ignoreCase = true) }) return candidate
             index++
         }
@@ -142,9 +142,9 @@ object SafFileOperations {
 /** Validates and normalizes a user-provided file or folder name. */
 internal fun validateFileName(requestedName: String): String {
     val name = requestedName.trim()
-    require(name.isNotEmpty() && name != "." && name != "..") { "वैध नाव द्या." }
+    require(name.isNotEmpty() && name != "." && name != "..") { "Enter a valid name." }
     require('/' !in name && '\\' !in name && name.none { it.isISOControl() }) {
-        "नावात अवैध अक्षरे वापरता येत नाहीत."
+        "The name contains invalid characters."
     }
     return name
 }
