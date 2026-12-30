@@ -81,6 +81,7 @@ fun ArgosApp() {
     var dialogAction by remember { mutableStateOf("") }
     var renameValue by remember { mutableStateOf("") }
     var transferFile by remember { mutableStateOf<DocumentFile?>(null) }
+    var transferFiles by remember { mutableStateOf<List<DocumentFile>>(emptyList()) }
     var transferAction by remember { mutableStateOf("") }
     var detailsFile by remember { mutableStateOf<DocumentFile?>(null) }
     var selectionMode by remember { mutableStateOf(false) }
@@ -158,11 +159,12 @@ fun ArgosApp() {
     val destinationPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri: Uri? ->
-        val source = transferFile
+        val sources = transferFiles.ifEmpty { listOfNotNull(transferFile) }
         val action = transferAction
         transferFile = null
+        transferFiles = emptyList()
         transferAction = ""
-        if (uri != null && source != null) {
+        if (uri != null && sources.isNotEmpty()) {
             runCatching {
                 context.contentResolver.takePersistableUriPermission(
                     uri,
@@ -175,16 +177,23 @@ fun ArgosApp() {
                     isWorking = true
                     val result = withContext(Dispatchers.IO) {
                         runCatching {
-                            if (action == "कॉपी") {
-                                SafFileOperations.copy(context.contentResolver, source, destination)
-                            } else {
-                                SafFileOperations.move(context.contentResolver, source, destination)
+                            val failures = mutableListOf<String>()
+                            sources.forEach { source ->
+                                runCatching {
+                                    if (action == "कॉपी") SafFileOperations.copy(context.contentResolver, source, destination)
+                                    else SafFileOperations.move(context.contentResolver, source, destination)
+                                }.onFailure { error ->
+                                    failures += (source.name ?: "आयटम") + ": " + (error.message ?: "अयशस्वी")
+                                }
                             }
+                            if (failures.isNotEmpty()) error(failures.joinToString("\n"))
                         }
                     }
                     isWorking = false
                     result.onSuccess {
-                        snackbarHostState.showSnackbar(if (action == "कॉपी") "कॉपी पूर्ण झाली." else "हलवणे पूर्ण झाले.")
+                        snackbarHostState.showSnackbar(if (sources.size == 1) {
+                            if (action == "कॉपी") "कॉपी पूर्ण झाली." else "हलवणे पूर्ण झाले."
+                        } else "${sources.size} आयटम ${if (action == "कॉपी") "कॉपी" else "हलवले"}.")
                         refreshFolder()
                     }.onFailure {
                         snackbarHostState.showSnackbar(it.message ?: "ही क्रिया पूर्ण करता आली नाही.")
@@ -197,6 +206,14 @@ fun ArgosApp() {
 
     fun startTransfer(file: DocumentFile, action: String) {
         transferFile = file
+        transferFiles = emptyList()
+        transferAction = action
+        destinationPicker.launch(null)
+    }
+
+    fun startBatchTransfer(action: String) {
+        transferFile = null
+        transferFiles = children.filter { it.uri.toString() in selectedUris }
         transferAction = action
         destinationPicker.launch(null)
     }
@@ -361,6 +378,12 @@ fun ArgosApp() {
                 },
                 actions = {
                     if (currentFolder != null && selectionMode && selectedUris.isNotEmpty()) {
+                        IconButton(onClick = { startBatchTransfer("कॉपी") }, enabled = !isWorking) {
+                            Icon(Icons.Default.Folder, contentDescription = "निवडलेले कॉपी करा")
+                        }
+                        IconButton(onClick = { startBatchTransfer("हलवा") }, enabled = !isWorking) {
+                            Icon(Icons.Default.FolderOpen, contentDescription = "निवडलेले हलवा")
+                        }
                         IconButton(onClick = { showBatchDeleteDialog = true }, enabled = !isWorking) {
                             Icon(Icons.Default.Delete, contentDescription = "निवडलेले हटवा")
                         }

@@ -18,8 +18,9 @@
 - [x] Copy, move, rename and delete with confirmation for deletion.
 - [x] SAF stream-based recursive copy and move with destination conflict-safe naming.
 - [x] Multi-select, select all and confirmed batch deletion.
-- [ ] Batch copy/move and other batch operations.
-- [ ] Progress, cancellation, error and conflict handling.
+- [x] Batch copy/move using one destination picker for the selected items.
+- [ ] Other batch operations.
+- [ ] Progress, cancellation, and detailed per-item error/conflict handling (batch transfers currently report failures together).
 - [x] Search/filter within the currently open folder by name and MIME type.
 - [ ] Search across folders and recent locations.
 - [ ] Bookmarks, history and multi-tab navigation.
@@ -42,3 +43,5 @@
 ## अलीकडील सुधारणा
 - फाइल/फोल्डर माहिती: MIME प्रकार, आकार, शेवटची बदलण्याची वेळ आणि वाचन/लेखन परवानगी.
 - SAF कॉपी/हलवा: Document ID आधारित फोल्डर-वंश तपासणी आणि स्ट्रीम सुरक्षितपणे बंद करण्याची सुधारणा.
+
+- SAF nested-folder protection now checks provider-exposed parent relationships before using Document ID fallback.

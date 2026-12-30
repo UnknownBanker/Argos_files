@@ -44,14 +44,20 @@ object SafFileOperations {
 
     private fun isSameOrDescendant(source: DocumentFile, destination: DocumentFile): Boolean {
         if (source.uri == destination.uri) return true
+
+        // Prefer provider-aware parent traversal; Document IDs are opaque for many SAF providers.
+        var ancestor: DocumentFile? = destination
+        repeat(256) {
+            val current = ancestor ?: return false
+            if (current.uri == source.uri) return true
+            ancestor = runCatching { current.parentFile }.getOrNull()
+        }
+
+        // Fallback for providers whose DocumentFile implementation cannot expose parents.
         return runCatching {
-            fun id(uri: android.net.Uri): String {
-                return if (uri.pathSegments.contains("document")) {
-                    DocumentsContract.getDocumentId(uri)
-                } else {
-                    DocumentsContract.getTreeDocumentId(uri)
-                }
-            }
+            fun id(uri: android.net.Uri): String = if (uri.pathSegments.contains("document")) {
+                DocumentsContract.getDocumentId(uri)
+            } else DocumentsContract.getTreeDocumentId(uri)
             val sourceId = id(source.uri)
             val destinationId = id(destination.uri)
             destinationId == sourceId || destinationId.startsWith("$sourceId/")
