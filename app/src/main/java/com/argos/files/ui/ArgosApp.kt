@@ -817,170 +817,86 @@ fun ArgosApp() {
                 Text("No matching items found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 if (gridView) {
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 152.dp),
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(visibleChildren, key = { it.uri.toString() }) { file ->
-                            val selected = file.uri.toString() in selectedUris
-                            Card(
-                                modifier = Modifier.fillMaxWidth().clickable {
-                                    if (selectionMode) {
-                                        val key = file.uri.toString()
-                                        if (key in selectedUris) selectedUris.remove(key) else selectedUris.add(key)
-                                    } else if (file.isDirectory) showFolder(file) else openFile(file)
+                    FileItemsGrid(
+                        files = visibleChildren,
+                        selectedUris = selectedUris.toSet(),
+                        selectionMode = selectionMode,
+                        onOpen = { file ->
+                            if (selectionMode) {
+                                val key = file.uri.toString()
+                                if (key in selectedUris) selectedUris.remove(key) else selectedUris.add(key)
+                            } else if (file.isDirectory) showFolder(file) else openFile(file)
+                        },
+                        onSelectionChange = { file, checked ->
+                            val key = file.uri.toString()
+                            if (checked && key !in selectedUris) selectedUris.add(key)
+                            else if (!checked) selectedUris.remove(key)
+                        },
+                        actions = { file ->
+                            FileItemActionButton(
+                                file = file,
+                                expanded = menuFile?.uri == file.uri,
+                                onExpand = { menuFile = file },
+                                onDismiss = { menuFile = null },
+                                onDetails = { menuFile = null; detailsFile = file },
+                                onShare = { menuFile = null; shareFile(file) },
+                                onRename = {
+                                    menuFile = null
+                                    dialogFile = file
+                                    dialogAction = "rename"
+                                    renameValue = file.name.orEmpty()
                                 },
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
-                                    else MaterialTheme.colorScheme.surfaceContainerLow
-                                )
-                            ) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Icon(
-                                            if (file.isDirectory) Icons.Default.Folder else Icons.Default.Storage,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.padding(4.dp)
-                                        )
-                                        if (selectionMode) {
-                                            Checkbox(
-                                                checked = selected,
-                                                onCheckedChange = { checked ->
-                                                    val key = file.uri.toString()
-                                                    if (checked && key !in selectedUris) selectedUris.add(key)
-                                                    else if (!checked) selectedUris.remove(key)
-                                                }
-                                            )
-                                        } else {
-                                            androidx.compose.foundation.layout.Box {
-                                                IconButton(onClick = { menuFile = file }) {
-                                                    Icon(Icons.Default.MoreVert, contentDescription = "More options")
-                                                }
-                                                FileItemActionsMenu(
-                                    file = file,
-                                    expanded = menuFile?.uri == file.uri,
-                                    onDismiss = { menuFile = null },
-                                    onDetails = { menuFile = null; detailsFile = file },
-                                    onShare = { menuFile = null; shareFile(file) },
-                                    onRename = {
-                                        menuFile = null
-                                        dialogFile = file
-                                        dialogAction = "rename"
-                                        renameValue = file.name.orEmpty()
-                                    },
-                                    onCopy = { menuFile = null; startTransfer(file, "Copy") },
-                                    onMove = { menuFile = null; startTransfer(file, "Move") },
-                                    onDelete = {
-                                        menuFile = null
-                                        dialogFile = file
-                                        dialogAction = "delete"
-                                    }
-                                ) 
-                                            }
-                                        }
-                                    }
-                                    Text(
-                                        file.name ?: "Unnamed file",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 2
-                                    )
-                                    Text(
-                                        if (file.isDirectory) "Folder" else file.type ?: "File",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1
-                                    )
+                                onCopy = { menuFile = null; startTransfer(file, "Copy") },
+                                onMove = { menuFile = null; startTransfer(file, "Move") },
+                                onDelete = {
+                                    menuFile = null
+                                    dialogFile = file
+                                    dialogAction = "delete"
                                 }
-                            }
+                            )
                         }
-                    }
+                    )
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        items(visibleChildren, key = { it.uri.toString() }) { file ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.weight(1f).clickable {
-                                        if (selectionMode) {
-                                            val key = file.uri.toString()
-                                            if (key in selectedUris) selectedUris.remove(key) else selectedUris.add(key)
-                                        } else if (file.isDirectory) showFolder(file) else openFile(file)
-                                    }.padding(vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                                ) {
-                                    Icon(
-                                        if (file.isDirectory) Icons.Default.Folder else Icons.Default.Storage,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                    Column(Modifier.weight(1f)) {
-                                        Text(file.name ?: "Unnamed file", style = MaterialTheme.typography.bodyLarge)
-                                        Text(
-                                            if (file.isDirectory) "Folder" else file.type ?: "File",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                    FileItemsList(
+                        files = visibleChildren,
+                        selectedUris = selectedUris.toSet(),
+                        selectionMode = selectionMode,
+                        onOpen = { file ->
+                            if (selectionMode) {
+                                val key = file.uri.toString()
+                                if (key in selectedUris) selectedUris.remove(key) else selectedUris.add(key)
+                            } else if (file.isDirectory) showFolder(file) else openFile(file)
+                        },
+                        onSelectionChange = { file, checked ->
+                            val key = file.uri.toString()
+                            if (checked && key !in selectedUris) selectedUris.add(key)
+                            else if (!checked) selectedUris.remove(key)
+                        },
+                        actions = { file ->
+                            FileItemActionButton(
+                                file = file,
+                                expanded = menuFile?.uri == file.uri,
+                                onExpand = { menuFile = file },
+                                onDismiss = { menuFile = null },
+                                onDetails = { menuFile = null; detailsFile = file },
+                                onShare = { menuFile = null; shareFile(file) },
+                                onRename = {
+                                    menuFile = null
+                                    dialogFile = file
+                                    dialogAction = "rename"
+                                    renameValue = file.name.orEmpty()
+                                },
+                                onCopy = { menuFile = null; startTransfer(file, "Copy") },
+                                onMove = { menuFile = null; startTransfer(file, "Move") },
+                                onDelete = {
+                                    menuFile = null
+                                    dialogFile = file
+                                    dialogAction = "delete"
                                 }
-                                if (selectionMode) {
-                                    Checkbox(
-                                        checked = file.uri.toString() in selectedUris,
-                                        onCheckedChange = { checked ->
-                                            val key = file.uri.toString()
-                                            if (checked && key !in selectedUris) selectedUris.add(key)
-                                            else if (!checked) selectedUris.remove(key)
-                                        }
-                                    )
-                                } else androidx.compose.foundation.layout.Box {
-                                    IconButton(onClick = { menuFile = file }) {
-                                        Icon(Icons.Default.MoreVert, contentDescription = "More options")
-                                    }
-                                    FileItemActionsMenu(
-                                    file = file,
-                                    expanded = menuFile?.uri == file.uri,
-                                    onDismiss = { menuFile = null },
-                                    onDetails = { menuFile = null; detailsFile = file },
-                                    onShare = { menuFile = null; shareFile(file) },
-                                    onRename = {
-                                        menuFile = null
-                                        dialogFile = file
-                                        dialogAction = "rename"
-                                        renameValue = file.name.orEmpty()
-                                    },
-                                    onCopy = { menuFile = null; startTransfer(file, "Copy") },
-                                    onMove = { menuFile = null; startTransfer(file, "Move") },
-                                    onDelete = {
-                                        menuFile = null
-                                        dialogFile = file
-                                        dialogAction = "delete"
-                                    }
-                                ) 
-                                }
-                            }
+                            )
                         }
-                    }
+                    )
                 }
-            }
         }
     }
 }
