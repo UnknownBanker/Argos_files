@@ -26,11 +26,11 @@ internal fun FileConflictDialog(
                 Text("${conflictNames.size} item(s) already exist in the selected destination.")
                 conflictNames.take(5).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
                 if (conflictNames.size > 5) Text("and ${conflictNames.size - 5} more…")
-                Text("Choose whether to replace existing items, keep both copies, or skip items whose names already exist.")
+                Text("Choose how to handle name conflicts. Overwrite replaces the destination item; Skip existing leaves it unchanged. Keep both preserves both copies.")
             }
         },
         confirmButton = {
-            TextButton(onClick = onReplace) { Text("Replace") }
+            TextButton(onClick = onReplace) { Text("Overwrite") }
         },
         dismissButton = {
             Row {
