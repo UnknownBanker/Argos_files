@@ -52,7 +52,7 @@ internal fun FileBatchDeleteDialog(
     AlertDialog(
         onDismissRequest = { if (!isWorking) onCancel() },
         title = { Text("Delete selected items?") },
-        text = { Text("$itemCount item will be permanently deleted.") },
+        text = { Text("$itemCount item${if (itemCount == 1) "" else "s"} will be permanently deleted.") },
         confirmButton = {
             TextButton(enabled = !isWorking, onClick = onDelete) { Text("Delete") }
         },

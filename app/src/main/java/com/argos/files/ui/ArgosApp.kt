@@ -475,8 +475,8 @@ fun ArgosApp() {
                     selectedUris.clear()
                     selectionMode = false
                     snackbarHostState.showSnackbar(
-                        if (failed == 0) "\${deleted} item deleted."
-                        else "\${deleted} deleted; \${failed} could not be deleted."
+                        if (failed == 0) "${deleted} item deleted."
+                        else "${deleted} deleted; ${failed} could not be deleted."
                     )
                     refreshFolder()
                 }
