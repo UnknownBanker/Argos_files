@@ -886,37 +886,7 @@ fun ArgosApp() {
                                         dialogFile = file
                                         dialogAction = "delete"
                                     }
-                                ) {
-                                                    DropdownMenuItem(text = { Text("Details") }, onClick = {
-                                                        menuFile = null
-                                                        detailsFile = file
-                                                    })
-                                                    if (!file.isDirectory) {
-                                                        DropdownMenuItem(text = { Text("Share") }, onClick = {
-                                                            menuFile = null
-                                                            shareFile(file)
-                                                        })
-                                                    }
-                                                    DropdownMenuItem(text = { Text("Rename") }, onClick = {
-                                                        menuFile = null
-                                                        dialogFile = file
-                                                        dialogAction = "rename"
-                                                        renameValue = file.name.orEmpty()
-                                                    })
-                                                    DropdownMenuItem(text = { Text("Copy") }, onClick = {
-                                                        menuFile = null
-                                                        startTransfer(file, "Copy")
-                                                    })
-                                                    DropdownMenuItem(text = { Text("Move") }, onClick = {
-                                                        menuFile = null
-                                                        startTransfer(file, "Move")
-                                                    })
-                                                    DropdownMenuItem(text = { Text("Delete") }, onClick = {
-                                                        menuFile = null
-                                                        dialogFile = file
-                                                        dialogAction = "delete"
-                                                    })
-                                                }
+                                ) 
                                             }
                                         }
                                     }
@@ -1004,37 +974,7 @@ fun ArgosApp() {
                                         dialogFile = file
                                         dialogAction = "delete"
                                     }
-                                ) {
-                                        DropdownMenuItem(text = { Text("Details") }, onClick = {
-                                            menuFile = null
-                                            detailsFile = file
-                                        })
-                                        if (!file.isDirectory) {
-                                            DropdownMenuItem(text = { Text("Share") }, onClick = {
-                                                menuFile = null
-                                                shareFile(file)
-                                            })
-                                        }
-                                        DropdownMenuItem(text = { Text("Rename") }, onClick = {
-                                            menuFile = null
-                                            dialogFile = file
-                                            dialogAction = "rename"
-                                            renameValue = file.name.orEmpty()
-                                        })
-                                        DropdownMenuItem(text = { Text("Copy") }, onClick = {
-                                            menuFile = null
-                                            startTransfer(file, "Copy")
-                                        })
-                                        DropdownMenuItem(text = { Text("Move") }, onClick = {
-                                            menuFile = null
-                                            startTransfer(file, "Move")
-                                        })
-                                        DropdownMenuItem(text = { Text("Delete") }, onClick = {
-                                            menuFile = null
-                                            dialogFile = file
-                                            dialogAction = "delete"
-                                        })
-                                    }
+                                ) 
                                 }
                             }
                         }
