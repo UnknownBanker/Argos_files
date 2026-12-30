@@ -240,11 +240,13 @@ fun ArgosApp() {
                                 withContext(Dispatchers.IO) {
                                     val onProgress: (Long, Long) -> Unit = { copied, total ->
                                         scope.launch {
-                                            transferProgress = "${index + 1}/${sources.size} · ${source.name ?: "item"} · ${formatBytes(copied)} / ${formatBytes(total)}"
-                                            transferIndeterminate = total <= 0L
-                                            transferProgressFraction = if (total > 0L) {
-                                                (copied.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
-                                            } else 0f
+                                            if (isWorking) {
+                                                transferProgress = "${index + 1}/${sources.size} · ${source.name ?: "item"} · ${formatBytes(copied)} / ${formatBytes(total)}"
+                                                transferIndeterminate = total <= 0L
+                                                transferProgressFraction = if (total > 0L) {
+                                                    (copied.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
+                                                } else 0f
+                                            }
                                         }
                                     }
                                     if (action == "Copy") SafFileOperations.copy(context.contentResolver, source, destination, onProgress)
