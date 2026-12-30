@@ -58,15 +58,14 @@ object SafFileOperations {
         source: DocumentFile,
         destination: DocumentFile,
         onProgress: (copiedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
-        replaceExisting: Boolean = false,
-        skipExisting: Boolean = false
+        replaceExisting: Boolean = false
     ): DocumentFile {
         require(!source.isDirectory || !isSameOrDescendant(source, destination)) {
             "A folder cannot be moved into itself."
         }
         if (source.parentFile?.uri == destination.uri) return source
 
-        val copied = copy(resolver, source, destination, onProgress, replaceExisting, skipExisting)
+        val copied = copy(resolver, source, destination, onProgress, replaceExisting, false)
         currentCoroutineContext().ensureActive()
         if (!source.delete()) error("The copy succeeded, but the original item could not be deleted. Check both copies.")
         return copied
