@@ -330,7 +330,7 @@ fun ArgosApp() {
                             if (action == "Copy") {
                                 SafFileOperations.copy(context.contentResolver, source, destination, onProgress, replaceExisting, skipExisting)
                             } else {
-                                SafFileOperations.move(context.contentResolver, source, destination, onProgress, replaceExisting, skipExisting)
+                                SafFileOperations.move(context.contentResolver, source, destination, onProgress, replaceExisting)
                             }
                         }
                         completed++
