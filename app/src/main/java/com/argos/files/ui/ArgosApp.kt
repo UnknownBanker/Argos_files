@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -657,6 +659,38 @@ fun ArgosApp() {
                         )
                     }
                     Button(onClick = { folderPicker.launch(null) }) { Text("Choose") }
+                }
+            }
+            if (currentFolder != null && folderStack.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    folderStack.forEachIndexed { index, folder ->
+                        if (index > 0) {
+                            Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(
+                            onClick = {
+                                while (folderStack.lastIndex > index) {
+                                    folderStack.removeAt(folderStack.lastIndex)
+                                }
+                                showFolder(folder, addToStack = false)
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                folder.name ?: "Storage",
+                                maxLines = 1,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (index == folderStack.lastIndex) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
                 }
             }
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
