@@ -74,7 +74,11 @@ object SafFileOperations {
             replaceExisting, skipExisting, skippedSourceUris
         )
         currentCoroutineContext().ensureActive()
-        pruneMovedSource(source, skippedSourceUris)
+        if (skipExisting) {
+            pruneMovedSource(source, skippedSourceUris)
+        } else if (!source.delete()) {
+            error("The copy succeeded, but the original item could not be deleted: ${source.name.orEmpty()}")
+        }
         return copied
     }
 
