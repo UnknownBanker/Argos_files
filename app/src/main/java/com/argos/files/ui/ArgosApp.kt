@@ -71,6 +71,18 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private fun formatBytes(bytes: Long): String {
+    if (bytes < 1024L) return "${bytes} B"
+    val units = listOf("KB", "MB", "GB", "TB")
+    var value = bytes.toDouble()
+    var unit = -1
+    while (value >= 1024.0 && unit < units.lastIndex) {
+        value /= 1024.0
+        unit++
+    }
+    return String.format(java.util.Locale.ROOT, "%.1f %s", value, units[unit])
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ArgosApp() {
@@ -218,11 +230,14 @@ fun ArgosApp() {
                         var completed = 0
                         sources.forEachIndexed { index, source ->
                             currentCoroutineContext().ensureActive()
-                            transferProgress = "${index + 1}/${sources.size} · ${source.name ?: "item"}"
+                            transferProgress = "${index + 1}/${sources.size} · ${source.name ?: "item"} · Preparing"
                             try {
                                 withContext(Dispatchers.IO) {
-                                    if (action == "Copy") SafFileOperations.copy(context.contentResolver, source, destination)
-                                    else SafFileOperations.move(context.contentResolver, source, destination)
+                                    val onProgress: (Long, Long) -> Unit = { copied, total ->
+                                        transferProgress = "${index + 1}/${sources.size} · ${source.name ?: "item"} · ${formatBytes(copied)} / ${formatBytes(total)}"
+                                    }
+                                    if (action == "Copy") SafFileOperations.copy(context.contentResolver, source, destination, onProgress)
+                                    else SafFileOperations.move(context.contentResolver, source, destination, onProgress)
                                 }
                                 completed++
                             } catch (cancelled: CancellationException) {

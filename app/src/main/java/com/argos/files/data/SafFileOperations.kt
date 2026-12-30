@@ -23,23 +23,38 @@ object SafFileOperations {
 
     fun delete(source: DocumentFile): Boolean = source.delete()
 
-    suspend fun copy(resolver: ContentResolver, source: DocumentFile, destination: DocumentFile): DocumentFile {
+    suspend fun copy(
+        resolver: ContentResolver,
+        source: DocumentFile,
+        destination: DocumentFile,
+        onProgress: (copiedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
+    ): DocumentFile {
         require(destination.isDirectory && destination.canWrite()) { "The selected destination is not writable." }
         require(!source.isDirectory || !isSameOrDescendant(source, destination)) {
             "A folder cannot be copied into itself."
         }
-        return copyEntry(resolver, source, destination)
-            ?: error("Unable to copy: ${source.name.orEmpty()}")
+        val totalBytes = calculateTotalBytes(source)
+        var copiedBytes = 0L
+        onProgress(0L, totalBytes)
+        return copyEntry(resolver, source, destination, totalBytes) { delta ->
+            copiedBytes = (copiedBytes + delta).coerceAtMost(totalBytes)
+            onProgress(copiedBytes, totalBytes)
+        } ?: error("Unable to copy: ${source.name.orEmpty()}")
     }
 
-    suspend fun move(resolver: ContentResolver, source: DocumentFile, destination: DocumentFile): DocumentFile {
+    suspend fun move(
+        resolver: ContentResolver,
+        source: DocumentFile,
+        destination: DocumentFile,
+        onProgress: (copiedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
+    ): DocumentFile {
         require(!source.isDirectory || !isSameOrDescendant(source, destination)) {
             "A folder cannot be moved into itself."
         }
         // Moving an item into its current parent must be a no-op, not a copy-and-rename.
         if (source.parentFile?.uri == destination.uri) return source
 
-        val copied = copy(resolver, source, destination)
+        val copied = copy(resolver, source, destination, onProgress)
         currentCoroutineContext().ensureActive()
         if (!source.delete()) error("The copy succeeded, but the original item could not be deleted. Check both copies.")
         return copied
@@ -68,7 +83,22 @@ object SafFileOperations {
         }.getOrDefault(false)
     }
 
-    private suspend fun copyEntry(resolver: ContentResolver, source: DocumentFile, parent: DocumentFile): DocumentFile? {
+    private suspend fun calculateTotalBytes(source: DocumentFile): Long {
+        currentCoroutineContext().ensureActive()
+        if (!source.isDirectory) return source.length().coerceAtLeast(0L)
+        return source.listFiles().sumOf { child ->
+            currentCoroutineContext().ensureActive()
+            calculateTotalBytes(child)
+        }
+    }
+
+    private suspend fun copyEntry(
+        resolver: ContentResolver,
+        source: DocumentFile,
+        parent: DocumentFile,
+        totalBytes: Long,
+        onBytesCopied: (Long) -> Unit
+    ): DocumentFile? {
         currentCoroutineContext().ensureActive()
         val name = uniqueName(parent, source.name ?: "New item", source.isDirectory)
         if (source.isDirectory) {
@@ -85,7 +115,7 @@ object SafFileOperations {
             try {
                 for (child in entries) {
                     currentCoroutineContext().ensureActive()
-                    if (copyEntry(resolver, child, target) == null) {
+                    if (copyEntry(resolver, child, target, totalBytes, onBytesCopied) == null) {
                         deleteTree(target)
                         return null
                     }
@@ -109,6 +139,7 @@ object SafFileOperations {
                         val count = input.read(buffer)
                         if (count < 0) break
                         output.write(buffer, 0, count)
+                        onBytesCopied(count.toLong())
                     }
                 } ?: error("Unable to open destination.")
             } ?: error("Unable to open source.")
