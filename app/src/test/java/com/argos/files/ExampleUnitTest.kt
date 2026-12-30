@@ -17,13 +17,18 @@ class ExampleUnitTest {
     }
 
     @Test
+    fun fileName_preservesValidUnicodeAndInternalSpaces() {
+        assertEquals("résumé final.v2.pdf", validateFileName("résumé final.v2.pdf"))
+    }
+
+    @Test
     fun fileName_rejectsBlankAndDotNames() {
         listOf("", "   ", ".", "..").forEach(::assertInvalidName)
     }
 
     @Test
     fun fileName_rejectsSeparatorsAndControlCharacters() {
-        listOf("a/b", "a\\b", "bad\nname").forEach(::assertInvalidName)
+        listOf("a/b", "a\\b", "bad\nname", "bad\u0000name").forEach(::assertInvalidName)
     }
 
     private fun assertInvalidName(name: String) {

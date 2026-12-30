@@ -18,9 +18,10 @@
 - [x] Copy, move, rename and delete with confirmation for deletion.
 - [x] SAF stream-based recursive copy and move with destination conflict-safe naming.
 - [x] Multi-select, select all and confirmed batch deletion.
+- [x] Share multiple selected files through Android Sharesheet.
 - [x] Batch copy/move using one destination picker for the selected items.
 - [ ] Other batch operations.
-- [x] Per-item transfer progress and cancellation, including cleanup of partial copied files/folders.
+- [x] Per-item transfer progress and cancellation, including cleanup of partial copied files/folders and recursive-copy failure cleanup.
 - [ ] Byte-level progress and detailed per-item error/conflict UI.
 - [x] Search/filter within the currently open folder by name and MIME type.
 - [ ] Search across folders and recent locations.

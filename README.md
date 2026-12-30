@@ -17,9 +17,9 @@ A modern Android file manager built independently with Kotlin, Jetpack Compose a
 - Storage Access Framework folder picker with persisted URI permissions.
 - Folder browsing through Android's `DocumentFile` API, with folders listed before files.
 - Open files through Android's document/content URI flow with read-grant handling.
-- SAF-based copy, move, rename and delete operations, including recursive folder copying and collision-safe destination names.
+- SAF-based copy, move, rename and delete operations, including recursive folder copying, partial-copy cleanup and collision-safe destination names.
 - File/folder details and file sharing through Android Sharesheet.
-- Multi-select with select-all and confirmed batch deletion.
+- Multi-select with select-all, confirmed batch deletion and multi-file sharing.
 - Search the current folder by file name or MIME type.
 - Folder loading indicator and user-facing read/open error messages.
 - Version catalog for centralized dependency management.
