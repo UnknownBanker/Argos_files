@@ -217,20 +217,29 @@ fun ArgosApp() {
         sources: List<DocumentFile>,
         action: String,
         destination: DocumentFile,
-        replaceExisting: Boolean
+        replaceExisting: Boolean,
+        skipExisting: Boolean = false
     ) {
         scope.launch {
             isWorking = true
             transferJob = currentCoroutineContext()[Job]
             transferProgressFraction = 0f
             transferIndeterminate = true
+            var completed = 0
+            var skipped = 0
+            val failures = mutableListOf<String>()
             val result = runCatching {
-                val failures = mutableListOf<String>()
-                var completed = 0
                 sources.forEachIndexed { index, source ->
                     currentCoroutineContext().ensureActive()
                     transferProgress = "${index + 1}/${sources.size} · ${source.name ?: "item"} · Preparing"
                     try {
+                        val exists = withContext(Dispatchers.IO) {
+                            destination.listFiles().any { it.name.equals(source.name, ignoreCase = true) }
+                        }
+                        if (skipExisting && exists) {
+                            skipped++
+                            return@forEachIndexed
+                        }
                         withContext(Dispatchers.IO) {
                             val onProgress: (Long, Long) -> Unit = { copied, total ->
                                 scope.launch {
@@ -253,10 +262,19 @@ fun ArgosApp() {
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
-                        failures += (source.name ?: "item") + ": " + (error.message ?: "failed")
+                        failures += "${source.name ?: "item"}: ${error.message ?: "failed"}"
                     }
                 }
-                if (failures.isNotEmpty()) error("$completed/${sources.size} completed. Failed: " + failures.joinToString("\n"))
+                buildString {
+                    append("$completed completed")
+                    if (skipped > 0) append(" · $skipped skipped")
+                    if (failures.isNotEmpty()) {
+                        append(" · ${failures.size} failed")
+                        append("\\n")
+                        append(failures.take(8).joinToString("\\n"))
+                        if (failures.size > 8) append("\\n…and ${failures.size - 8} more")
+                    }
+                }
             }
             withContext(NonCancellable) {
                 transferJob = null
@@ -264,10 +282,8 @@ fun ArgosApp() {
                 transferProgressFraction = 0f
                 transferIndeterminate = true
                 isWorking = false
-                result.onSuccess {
-                    snackbarHostState.showSnackbar(if (sources.size == 1) {
-                        if (action == "Copy") "Copy completed." else "Move completed."
-                    } else "${sources.size} items processed.")
+                result.onSuccess { summary ->
+                    snackbarHostState.showSnackbar(summary)
                     refreshFolder()
                 }.onFailure {
                     snackbarHostState.showSnackbar(if (it is CancellationException) "Operation cancelled." else it.message ?: "Unable to complete this operation.")
@@ -359,7 +375,7 @@ fun ArgosApp() {
                     Text("${conflictNames.size} item(s) already exist in the selected destination.")
                     conflictNames.take(5).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
                     if (conflictNames.size > 5) Text("and ${conflictNames.size - 5} more…")
-                    Text("Choose whether to replace existing items or keep both copies.")
+                    Text("Choose whether to replace existing items, keep both copies, or skip items whose names already exist.")
                 }
             },
             confirmButton = {
@@ -390,6 +406,18 @@ fun ArgosApp() {
                             executeTransfer(sources, action, destination, false)
                         }
                     }) { Text("Keep both") }
+                    TextButton(onClick = {
+                        val destination = conflictDestination
+                        val sources = conflictSources
+                        val action = conflictAction
+                        showConflictDialog = false
+                        conflictDestination = null
+                        conflictSources = emptyList()
+                        conflictNames = emptyList()
+                        if (destination != null && sources.isNotEmpty()) {
+                            executeTransfer(sources, action, destination, false, skipExisting = true)
+                        }
+                    }) { Text("Skip existing") }
                     TextButton(onClick = {
                         showConflictDialog = false
                         conflictDestination = null
