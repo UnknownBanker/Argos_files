@@ -20,7 +20,8 @@
 - [x] Multi-select, select all and confirmed batch deletion.
 - [x] Batch copy/move using one destination picker for the selected items.
 - [ ] Other batch operations.
-- [ ] Progress, cancellation, and detailed per-item error/conflict handling (batch transfers currently report failures together).
+- [x] Per-item transfer progress and cancellation, including cleanup of partial copied files/folders.
+- [ ] Byte-level progress and detailed per-item error/conflict UI.
 - [x] Search/filter within the currently open folder by name and MIME type.
 - [ ] Search across folders and recent locations.
 - [ ] Bookmarks, history and multi-tab navigation.
@@ -34,6 +35,7 @@
 
 ## Validation and delivery
 - [ ] Complete unit, UI and integration tests.
+- [x] Unit tests for filename normalization and invalid-name rejection.
 - [ ] Security and dependency/license audit.
 - [ ] Accessibility and localization review.
 - [ ] Verify Debug APK workflow on GitHub Actions.
