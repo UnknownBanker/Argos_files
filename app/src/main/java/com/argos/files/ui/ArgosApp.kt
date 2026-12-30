@@ -30,6 +30,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -53,6 +55,7 @@ import kotlinx.coroutines.withContext
 fun ArgosApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     val folderStack = remember { mutableStateListOf<DocumentFile>() }
     val currentFolder = folderStack.lastOrNull()
     val children = remember { mutableStateListOf<DocumentFile>() }
@@ -60,12 +63,34 @@ fun ArgosApp() {
     fun showFolder(folder: DocumentFile, addToStack: Boolean = true) {
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching { folder.listFiles().sortedBy { it.name?.lowercase().orEmpty() } }
-                    .getOrDefault(emptyList())
+                runCatching {
+                    folder.listFiles().sortedWith(
+                        compareBy<DocumentFile> { !it.isDirectory }
+                            .thenBy { it.name?.lowercase().orEmpty() }
+                    )
+                }.getOrDefault(emptyList())
             }
             if (addToStack) folderStack.add(folder)
             children.clear()
             children.addAll(result)
+        }
+    }
+
+    fun openFile(file: DocumentFile) {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(file.uri, file.type ?: "*/*")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            context.startActivity(Intent.createChooser(intent, "फाइल उघडा"))
+        } catch (_: android.content.ActivityNotFoundException) {
+            scope.launch {
+                snackbarHostState.showSnackbar("ही फाइल उघडण्यासाठी योग्य ॲप उपलब्ध नाही.")
+            }
+        } catch (_: SecurityException) {
+            scope.launch {
+                snackbarHostState.showSnackbar("या फाइलसाठी प्रवेश परवानगी उपलब्ध नाही.")
+            }
         }
     }
 
@@ -81,12 +106,14 @@ fun ArgosApp() {
             }
             DocumentFile.fromTreeUri(context, uri)?.let { root ->
                 folderStack.clear()
+                children.clear()
                 showFolder(root)
             }
         }
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -177,7 +204,7 @@ fun ArgosApp() {
                     items(children, key = { it.uri.toString() }) { file ->
                         Row(
                             modifier = Modifier.fillMaxWidth().clickable {
-                                if (file.isDirectory) showFolder(file)
+                                if (file.isDirectory) showFolder(file) else openFile(file)
                             }.padding(vertical = 12.dp, horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
