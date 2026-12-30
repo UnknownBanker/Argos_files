@@ -35,7 +35,7 @@
 - [x] Move folder listing, navigation stack and loading/error state into a ViewModel and repository.
 - [x] Extract file details, conflict and batch-delete dialogs into reusable UI components.
 - [ ] Search across folders and recent locations.
-- [ ] Bookmarks, history and multi-tab navigation.
+- [x] Persistent folder bookmarks and a recent-folder list, resolved through the persisted SAF tree grant.\n- [ ] Multi-tab navigation.
 
 ## Advanced capabilities
 - [ ] Archive listing, creation and extraction.

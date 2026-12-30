@@ -66,6 +66,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.History
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.argos.files.data.SafFileOperations
 import kotlinx.coroutines.CancellationException
@@ -126,6 +128,9 @@ fun ArgosApp() {
     var sortOption by remember { mutableStateOf("Name") }
     var sortDescending by remember { mutableStateOf(false) }
     var gridView by remember { mutableStateOf(false) }
+    var showShortcutsDialog by remember { mutableStateOf(false) }
+    var bookmarks by remember { mutableStateOf(FolderShortcutStore.load(context, "bookmarks")) }
+    var recentFolders by remember { mutableStateOf(FolderShortcutStore.load(context, "recent")) }
     val selectedUris = remember { mutableStateListOf<String>() }
     val visibleChildren = children.filter { file ->
         val query = searchQuery.trim()
@@ -144,11 +149,52 @@ fun ArgosApp() {
         )
     }
 
+    fun recordRecent(stack: List<DocumentFile>) {
+        val rootUri = context.getSharedPreferences("argos_files", android.content.Context.MODE_PRIVATE)
+            .getString("last_opened_tree_uri", null) ?: return
+        val shortcut = FolderShortcutStore.fromStack(rootUri, stack) ?: return
+        recentFolders = FolderShortcutStore.add(context, "recent", shortcut, limit = 12)
+    }
+
     fun showFolder(folder: DocumentFile) {
+        val nextStack = browserState.folderStack + folder
         browserViewModel.openFolder(folder)
+        recordRecent(nextStack)
         selectedUris.clear()
         selectionMode = false
         searchQuery = ""
+    }
+
+    fun openShortcut(shortcut: FolderShortcut) {
+        scope.launch {
+            val folder = withContext(Dispatchers.IO) {
+                FolderShortcutStore.resolve(context, shortcut)
+            }
+            if (folder == null) {
+                bookmarks = FolderShortcutStore.remove(context, "bookmarks", shortcut)
+                recentFolders = FolderShortcutStore.remove(context, "recent", shortcut)
+                snackbarHostState.showSnackbar("This folder is no longer available.")
+            } else {
+                browserViewModel.openFolder(folder, resetStack = true)
+                selectedUris.clear()
+                selectionMode = false
+                searchQuery = ""
+                showShortcutsDialog = false
+            }
+        }
+    }
+
+    fun toggleBookmark() {
+        val stack = folderStack
+        val rootUri = context.getSharedPreferences("argos_files", android.content.Context.MODE_PRIVATE)
+            .getString("last_opened_tree_uri", null) ?: return
+        val shortcut = FolderShortcutStore.fromStack(rootUri, stack) ?: return
+        val exists = bookmarks.any { it.documentIds == shortcut.documentIds && it.rootUri == shortcut.rootUri }
+        bookmarks = if (exists) {
+            FolderShortcutStore.remove(context, "bookmarks", shortcut)
+        } else {
+            FolderShortcutStore.add(context, "bookmarks", shortcut, limit = 100)
+        }
     }
 
     fun refreshFolder() {
@@ -174,7 +220,8 @@ fun ArgosApp() {
                 runCatching { DocumentFile.fromTreeUri(context, treeUri!!) }.getOrNull()
             } else null
             if (root != null) {
-                showFolder(root)
+                browserViewModel.openFolder(root, resetStack = true)
+                recordRecent(listOf(root))
             } else {
                 preferences.edit().remove("last_opened_tree_uri").apply()
             }
@@ -396,11 +443,45 @@ fun ArgosApp() {
             }
             DocumentFile.fromTreeUri(context, uri)?.let { root ->
                 browserViewModel.openFolder(root, resetStack = true)
+                if (persisted) recordRecent(listOf(root))
                 selectedUris.clear()
                 selectionMode = false
                 searchQuery = ""
             }
         }
+    }
+
+    if (showShortcutsDialog) {
+        AlertDialog(
+            onDismissRequest = { showShortcutsDialog = false },
+            title = { Text("Bookmarks and recent folders") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("BOOKMARKS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    if (bookmarks.isEmpty()) Text("No bookmarked folders.", style = MaterialTheme.typography.bodySmall)
+                    bookmarks.forEach { shortcut ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { openShortcut(shortcut) }, modifier = Modifier.weight(1f)) {
+                                Text(shortcut.name, maxLines = 1)
+                            }
+                            TextButton(onClick = {
+                                bookmarks = FolderShortcutStore.remove(context, "bookmarks", shortcut)
+                            }) { Text("Remove") }
+                        }
+                    }
+                    Text("RECENT", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    if (recentFolders.isEmpty()) Text("No recent folders.", style = MaterialTheme.typography.bodySmall)
+                    recentFolders.forEach { shortcut ->
+                        TextButton(onClick = { openShortcut(shortcut) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(shortcut.name, maxLines = 1)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showShortcutsDialog = false }) { Text("Close") }
+            }
+        )
     }
 
     if (showConflictDialog) {
@@ -567,6 +648,16 @@ fun ArgosApp() {
                 },
                 actions = {
                     if (currentFolder != null) {
+                        IconButton(onClick = { toggleBookmark() }, enabled = !isWorking) {
+                            Icon(
+                                Icons.Default.Star,
+                                contentDescription = if (bookmarks.any { it.documentIds == FolderShortcutStore.idsFromStack(folderStack) }) "Remove bookmark" else "Bookmark folder",
+                                tint = if (bookmarks.any { it.documentIds == FolderShortcutStore.idsFromStack(folderStack) }) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = { showShortcutsDialog = true }, enabled = !isWorking) {
+                            Icon(Icons.Default.History, contentDescription = "Bookmarks and recent folders")
+                        }
                         IconButton(onClick = { gridView = !gridView }, enabled = !isWorking) {
                             Icon(
                                 if (gridView) Icons.Default.ViewList else Icons.Default.GridView,
@@ -665,6 +756,7 @@ fun ArgosApp() {
                         TextButton(
                             onClick = {
                                 browserViewModel.navigateTo(folder)
+                                recordRecent(folderStack.take(index + 1))
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                         ) {
