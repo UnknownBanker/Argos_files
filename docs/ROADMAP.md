@@ -15,7 +15,8 @@
 - [ ] File and folder details, sorting and filtering.
 - [x] Open files using safe content URI handling and read grants.
 - [ ] Share files using Android Sharesheet.
-- [ ] Copy, move, rename and delete with confirmations.
+- [x] Copy, move, rename and delete with confirmation for deletion.
+- [x] SAF stream-based recursive copy and move with destination conflict-safe naming.
 - [ ] Multi-select and batch operations.
 - [ ] Progress, cancellation, error and conflict handling.
 - [ ] Search and recent locations.

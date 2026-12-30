@@ -17,6 +17,7 @@ A modern Android file manager built independently with Kotlin, Jetpack Compose a
 - Storage Access Framework folder picker with persisted URI permissions.
 - Folder browsing through Android's `DocumentFile` API, with folders listed before files.
 - Open files through Android's document/content URI flow with read-grant handling.
+- SAF-based copy, move, rename and delete operations, including recursive folder copying and collision-safe destination names.
 - Folder loading indicator and user-facing read/open error messages.
 - Version catalog for centralized dependency management.
 - Manual GitHub Actions workflows.
@@ -74,4 +75,4 @@ Material Files and Amaze File Manager are GPL-3.0 projects. They are used only a
 
 ## Development status
 
-This repository contains an evolving application foundation, not a feature-complete file manager. Copy/move, rename, delete, archive, search, tabs, network storage, root access and advanced file viewers remain planned work and must be implemented and tested before being advertised as available.
+This repository contains an evolving application foundation, not a feature-complete file manager. Archive, search, tabs, network storage, root access and advanced file viewers remain planned work and must be implemented and tested before being advertised as available.
