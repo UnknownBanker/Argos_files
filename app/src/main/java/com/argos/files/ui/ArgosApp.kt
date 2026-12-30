@@ -64,6 +64,7 @@ import com.argos.files.data.SafFileOperations
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -202,17 +203,19 @@ fun ArgosApp() {
                         }
                         if (failures.isNotEmpty()) error("$completed/${sources.size} पूर्ण. अयशस्वी: " + failures.joinToString("\n"))
                     }
-                    transferJob = null
-                    transferProgress = ""
-                    isWorking = false
-                    result.onSuccess {
-                        snackbarHostState.showSnackbar(if (sources.size == 1) {
-                            if (action == "कॉपी") "कॉपी पूर्ण झाली." else "हलवणे पूर्ण झाले."
-                        } else "${sources.size} आयटम ${if (action == "कॉपी") "कॉपी" else "हलवले"}.")
-                        refreshFolder()
-                    }.onFailure {
-                        snackbarHostState.showSnackbar(if (it is CancellationException) "ऑपरेशन रद्द केले." else it.message ?: "ही क्रिया पूर्ण करता आली नाही.")
-                        refreshFolder()
+                    withContext(NonCancellable) {
+                        transferJob = null
+                        transferProgress = ""
+                        isWorking = false
+                        result.onSuccess {
+                            snackbarHostState.showSnackbar(if (sources.size == 1) {
+                                if (action == "कॉपी") "कॉपी पूर्ण झाली." else "हलवणे पूर्ण झाले."
+                            } else "${sources.size} आयटम ${if (action == "कॉपी") "कॉपी" else "हलवले"}.")
+                            refreshFolder()
+                        }.onFailure {
+                            snackbarHostState.showSnackbar(if (it is CancellationException) "ऑपरेशन रद्द केले." else it.message ?: "ही क्रिया पूर्ण करता आली नाही.")
+                            refreshFolder()
+                        }
                     }
                 }
             }

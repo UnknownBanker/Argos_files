@@ -3,6 +3,7 @@ package com.argos.files.data
 import android.content.ContentResolver
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -86,7 +87,7 @@ object SafFileOperations {
             return target
         }
         val target = parent.createFile(source.type ?: "application/octet-stream", name) ?: return null
-        val copied = runCatching {
+        val copied = try {
             resolver.openInputStream(source.uri)?.use { input ->
                 resolver.openOutputStream(target.uri, "w")?.use { output ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -98,7 +99,13 @@ object SafFileOperations {
                     }
                 } ?: error("गंतव्य उघडता आले नाही.")
             } ?: error("स्रोत उघडता आला नाही.")
-        }.isSuccess
+            true
+        } catch (cancelled: CancellationException) {
+            target.delete()
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
         if (!copied) {
             target.delete()
             return null
