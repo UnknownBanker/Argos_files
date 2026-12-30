@@ -35,10 +35,14 @@ object SafFileOperations {
         }
         val totalBytes = calculateTotalBytes(source)
         var copiedBytes = 0L
+        var lastReportedBytes = 0L
         onProgress(0L, totalBytes)
         val result = copyEntry(resolver, source, destination, totalBytes) { delta ->
             copiedBytes = (copiedBytes + delta).coerceAtMost(totalBytes)
-            onProgress(copiedBytes, totalBytes)
+            if (copiedBytes - lastReportedBytes >= 256 * 1024L) {
+                lastReportedBytes = copiedBytes
+                onProgress(copiedBytes, totalBytes)
+            }
         } ?: error("Unable to copy: ${source.name.orEmpty()}")
         onProgress(totalBytes, totalBytes)
         return result
