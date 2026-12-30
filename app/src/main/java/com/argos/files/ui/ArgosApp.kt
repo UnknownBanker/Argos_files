@@ -631,7 +631,7 @@ fun ArgosApp() {
                             ) {
                                 listOf("Name", "Date modified", "Size", "Type").forEach { option ->
                                     DropdownMenuItem(
-                                        text = { Text(if (sortOption == option) "✓ $option" else option) },
+                                        text = { Text(if (sortOption == option) "✓ $option ${if (sortDescending) "↓" else "↑"}" else option) },
                                         onClick = {
                                             if (sortOption == option) sortDescending = !sortDescending
                                             else {

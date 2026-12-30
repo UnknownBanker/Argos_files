@@ -28,6 +28,7 @@
 - [x] User-selectable conflict actions to replace existing items safely or keep both.
 - [ ] Skip-per-item conflict action and richer per-item error UI.
 - [x] Search/filter within the currently open folder by name and MIME type.
+- [x] Sort folders and files by name, modified date, size or type, in ascending or descending order.
 - [ ] Search across folders and recent locations.
 - [ ] Bookmarks, history and multi-tab navigation.
 
