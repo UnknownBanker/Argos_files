@@ -15,7 +15,9 @@ A modern Android file manager built independently with Kotlin, Jetpack Compose a
 - Kotlin built into the Android Gradle Plugin; Compose compiler plugin aligned to Kotlin.
 - Material 3 theme with Android dynamic color support and system light/dark mode.
 - Storage Access Framework folder picker with persisted URI permissions.
-- Initial folder browsing through Android's `DocumentFile` API.
+- Folder browsing through Android's `DocumentFile` API, with folders listed before files.
+- Open files through Android's document/content URI flow with read-grant handling.
+- Folder loading indicator and user-facing read/open error messages.
 - Version catalog for centralized dependency management.
 - Manual GitHub Actions workflows.
 - Dedicated Debug APK workflow with SHA-256 checksum.
@@ -72,4 +74,4 @@ Material Files and Amaze File Manager are GPL-3.0 projects. They are used only a
 
 ## Development status
 
-This repository currently contains the initial application foundation, not a feature-complete file manager. Copy/move, rename, delete, archive, search, tabs, network storage, root access and advanced file viewers remain planned work and must be implemented and tested before being advertised as available.
+This repository contains an evolving application foundation, not a feature-complete file manager. Copy/move, rename, delete, archive, search, tabs, network storage, root access and advanced file viewers remain planned work and must be implemented and tested before being advertised as available.
