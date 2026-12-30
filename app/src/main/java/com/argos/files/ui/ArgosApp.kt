@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Storage
@@ -28,6 +30,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,6 +82,9 @@ fun ArgosApp() {
     var transferFile by remember { mutableStateOf<DocumentFile?>(null) }
     var transferAction by remember { mutableStateOf("") }
     var detailsFile by remember { mutableStateOf<DocumentFile?>(null) }
+    var selectionMode by remember { mutableStateOf(false) }
+    var showBatchDeleteDialog by remember { mutableStateOf(false) }
+    val selectedUris = remember { mutableStateListOf<String>() }
 
     fun showFolder(folder: DocumentFile, addToStack: Boolean = true) {
         scope.launch {
@@ -92,7 +98,11 @@ fun ArgosApp() {
                 }
             }
             if (result.isSuccess) {
-                if (addToStack) folderStack.add(folder)
+                if (addToStack) {
+                    folderStack.add(folder)
+                    selectedUris.clear()
+                    selectionMode = false
+                }
                 children.clear()
                 children.addAll(result.getOrDefault(emptyList()))
             } else {
@@ -199,6 +209,39 @@ fun ArgosApp() {
                 showFolder(root)
             }
         }
+    }
+
+    if (showBatchDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!isWorking) showBatchDeleteDialog = false },
+            title = { Text("निवडलेले आयटम हटवायचे?") },
+            text = { Text("\${selectedUris.size} आयटम कायमचे हटवले जातील.") },
+            confirmButton = {
+                TextButton(enabled = !isWorking, onClick = {
+                    val targets = children.filter { it.uri.toString() in selectedUris }
+                    scope.launch {
+                        isWorking = true
+                        val results = withContext(Dispatchers.IO) {
+                            targets.map { item -> runCatching { SafFileOperations.delete(item) }.getOrDefault(false) }
+                        }
+                        isWorking = false
+                        showBatchDeleteDialog = false
+                        val deleted = results.count { it }
+                        val failed = results.size - deleted
+                        selectedUris.clear()
+                        selectionMode = false
+                        snackbarHostState.showSnackbar(
+                            if (failed == 0) "\${deleted} आयटम हटवले."
+                            else "\${deleted} हटवले; \${failed} हटवता आले नाहीत."
+                        )
+                        refreshFolder()
+                    }
+                }) { Text("हटवा") }
+            },
+            dismissButton = {
+                TextButton(enabled = !isWorking, onClick = { showBatchDeleteDialog = false }) { Text("रद्द करा") }
+            }
+        )
     }
 
     if (detailsFile != null) {
@@ -309,7 +352,20 @@ fun ArgosApp() {
                     }
                 },
                 actions = {
-                    IconButton(onClick = { folderPicker.launch(null) }) {
+                    if (currentFolder != null && selectionMode && selectedUris.isNotEmpty()) {
+                        IconButton(onClick = { showBatchDeleteDialog = true }, enabled = !isWorking) {
+                            Icon(Icons.Default.Delete, contentDescription = "निवडलेले हटवा")
+                        }
+                    }
+                    if (currentFolder != null) {
+                        IconButton(onClick = {
+                            selectionMode = !selectionMode
+                            selectedUris.clear()
+                        }) {
+                            Icon(Icons.Default.CheckBox, contentDescription = if (selectionMode) "निवड रद्द करा" else "अनेक आयटम निवडा")
+                        }
+                    }
+                    IconButton(onClick = { folderPicker.launch(null) }, enabled = !isWorking) {
                         Icon(Icons.Default.FolderOpen, contentDescription = "फोल्डर निवडा")
                     }
                 },
@@ -389,7 +445,10 @@ fun ArgosApp() {
                         ) {
                             Row(
                                 modifier = Modifier.weight(1f).clickable {
-                                    if (file.isDirectory) showFolder(file) else openFile(file)
+                                    if (selectionMode) {
+                                        val key = file.uri.toString()
+                                        if (key in selectedUris) selectedUris.remove(key) else selectedUris.add(key)
+                                    } else if (file.isDirectory) showFolder(file) else openFile(file)
                                 }.padding(vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -408,7 +467,16 @@ fun ArgosApp() {
                                     )
                                 }
                             }
-                            androidx.compose.foundation.layout.Box {
+                            if (selectionMode) {
+                                Checkbox(
+                                    checked = file.uri.toString() in selectedUris,
+                                    onCheckedChange = { checked ->
+                                        val key = file.uri.toString()
+                                        if (checked && key !in selectedUris) selectedUris.add(key)
+                                        else if (!checked) selectedUris.remove(key)
+                                    }
+                                )
+                            } else androidx.compose.foundation.layout.Box {
                                 IconButton(onClick = { menuFile = file }) {
                                     Icon(Icons.Default.MoreVert, contentDescription = "अधिक पर्याय")
                                 }

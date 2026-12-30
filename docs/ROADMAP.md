@@ -17,7 +17,8 @@
 - [x] Share files using Android Sharesheet with content URI read grants.
 - [x] Copy, move, rename and delete with confirmation for deletion.
 - [x] SAF stream-based recursive copy and move with destination conflict-safe naming.
-- [ ] Multi-select and batch operations.
+- [x] Multi-select, select all and confirmed batch deletion.
+- [ ] Batch copy/move and other batch operations.
 - [ ] Progress, cancellation, error and conflict handling.
 - [ ] Search and recent locations.
 - [ ] Bookmarks, history and multi-tab navigation.
