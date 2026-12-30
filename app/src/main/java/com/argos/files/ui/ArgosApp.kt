@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -84,7 +85,13 @@ fun ArgosApp() {
     var detailsFile by remember { mutableStateOf<DocumentFile?>(null) }
     var selectionMode by remember { mutableStateOf(false) }
     var showBatchDeleteDialog by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     val selectedUris = remember { mutableStateListOf<String>() }
+    val visibleChildren = children.filter { file ->
+        val query = searchQuery.trim()
+        query.isEmpty() || file.name.orEmpty().contains(query, ignoreCase = true) ||
+            (file.type ?: "").contains(query, ignoreCase = true)
+    }
 
     fun showFolder(folder: DocumentFile, addToStack: Boolean = true) {
         scope.launch {
@@ -102,6 +109,7 @@ fun ArgosApp() {
                     folderStack.add(folder)
                     selectedUris.clear()
                     selectionMode = false
+                    searchQuery = ""
                 }
                 children.clear()
                 children.addAll(result.getOrDefault(emptyList()))
@@ -404,6 +412,16 @@ fun ArgosApp() {
                 Spacer(Modifier.weight(1f))
                 Text("${children.size} आयटम", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (currentFolder != null) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    label = { Text("या फोल्डरमध्ये शोधा") }
+                )
+            }
             if (isWorking) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     CircularProgressIndicator()
@@ -431,13 +449,15 @@ fun ArgosApp() {
                 CircularProgressIndicator(modifier = Modifier.padding(24.dp))
             } else if (children.isEmpty()) {
                 Text("हा फोल्डर रिकामा आहे.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (visibleChildren.isEmpty()) {
+                Text("जुळणारे आयटम आढळले नाहीत.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    items(children, key = { it.uri.toString() }) { file ->
+                    items(visibleChildren, key = { it.uri.toString() }) { file ->
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,

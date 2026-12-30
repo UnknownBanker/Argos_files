@@ -20,7 +20,8 @@
 - [x] Multi-select, select all and confirmed batch deletion.
 - [ ] Batch copy/move and other batch operations.
 - [ ] Progress, cancellation, error and conflict handling.
-- [ ] Search and recent locations.
+- [x] Search/filter within the currently open folder by name and MIME type.
+- [ ] Search across folders and recent locations.
 - [ ] Bookmarks, history and multi-tab navigation.
 
 ## Advanced capabilities
