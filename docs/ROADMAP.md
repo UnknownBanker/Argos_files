@@ -1,0 +1,57 @@
+# Argos Files — Roadmap
+
+## Foundation
+- [x] Create dedicated development branch.
+- [x] Set Apache License 2.0.
+- [x] Establish Android/Kotlin/Compose project.
+- [x] Set application ID to `com.argos.files`.
+- [x] Add Material 3 dynamic light/dark theme.
+- [x] Add initial SAF folder picker and folder listing.
+- [x] Restore the last opened folder when persisted SAF access remains valid.
+- [x] Sort folders before files and show folder loading/read-error states.
+- [x] Make every workflow manual.
+- [x] Isolate Debug APK generation and SHA-256 output.
+
+## Core file management
+- [x] Basic file and folder details (MIME type, size, modified time and access flags); advanced sorting/filtering remains.
+- [x] Open files using safe content URI handling and read grants.
+- [x] Share files using Android Sharesheet with content URI read grants.
+- [x] Copy, move, rename and delete with confirmation for deletion.
+- [x] SAF stream-based recursive copy and move with destination conflict-safe naming.
+- [x] Multi-select, select all and confirmed batch deletion.
+- [x] Share multiple selected files through Android Sharesheet.
+- [x] Batch copy/move using one destination picker for the selected items.
+- [ ] Other batch operations.
+- [x] Per-item transfer progress and cancellation, including cleanup of partial copied files/folders and recursive-copy failure cleanup.
+- [x] Byte-level transfer progress with an indeterminate fallback for providers that do not report file sizes.
+- [x] Automatic collision-safe copy naming that preserves the original item.
+- [x] User-selectable conflict actions to replace existing items safely or keep both.
+- [x] Skip existing conflicting items recursively during folder copy and move, preserving skipped source entries during moves.
+- [ ] Richer per-item error UI.
+- [x] Search/filter within the currently open folder by name and MIME type.
+- [x] Sort folders and files by name, modified date, size or type, in ascending or descending order.
+- [x] Switch between adaptive grid and compact list file views.
+- [x] Extract reusable grid/list item UI into dedicated UI components.
+- [x] Centralize file/folder context actions in one reusable component.
+- [x] Move folder listing, navigation stack and loading/error state into a ViewModel and repository.
+- [x] Extract file details, conflict and batch-delete dialogs into reusable UI components.
+- [ ] Search across folders and recent locations.
+- [x] Persistent folder bookmarks and a recent-folder list, resolved through the persisted SAF tree grant.
+- [ ] Multi-tab navigation.
+
+## Advanced capabilities
+- [ ] Archive listing, creation and extraction.
+- [ ] Text, image, PDF and APK information viewers.
+- [ ] Storage usage overview.
+- [ ] Optional network storage providers after license/security review.
+- [ ] Optional root integration only after a dedicated threat model.
+
+## Validation and delivery
+- [ ] Complete unit, UI and integration tests.
+- [x] Unit tests for filename normalization and invalid-name rejection.
+- [ ] Security and dependency/license audit.
+- [ ] Accessibility and localization review.
+- [ ] Verify Debug APK workflow on GitHub Actions.
+- [ ] Verify APK SHA-256 checksum against downloaded artifact.
+
+- SAF nested-folder protection now checks provider-exposed parent relationships before using Document ID fallback.

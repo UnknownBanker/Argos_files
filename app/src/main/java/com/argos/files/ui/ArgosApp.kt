@@ -1,0 +1,932 @@
+package com.argos.files.ui
+
+import android.content.Intent
+import android.content.ClipData
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.documentfile.provider.DocumentFile
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.History
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.argos.files.data.SafFileOperations
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private fun formatBytes(bytes: Long): String {
+    if (bytes < 1024L) return "$bytes B"
+    val units = listOf("KB", "MB", "GB", "TB")
+    var value = bytes.toDouble()
+    var unit = -1
+    while (value >= 1024.0 && unit < units.lastIndex) {
+        value /= 1024.0
+        unit++
+    }
+    return String.format(java.util.Locale.ROOT, "%.1f %s", value, units[unit])
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ArgosApp() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val browserViewModel: FileBrowserViewModel = viewModel()
+    val browserState by browserViewModel.uiState.collectAsState()
+    val folderStack = browserState.folderStack
+    val currentFolder = browserState.currentFolder
+    val children = browserState.children
+    val isLoading = browserState.isLoading
+    var isWorking by remember { mutableStateOf(false) }
+    var transferJob by remember { mutableStateOf<Job?>(null) }
+    var transferProgress by remember { mutableStateOf("") }
+    var transferProgressFraction by remember { mutableStateOf(0f) }
+    var transferIndeterminate by remember { mutableStateOf(true) }
+    var menuFile by remember { mutableStateOf<DocumentFile?>(null) }
+    var dialogFile by remember { mutableStateOf<DocumentFile?>(null) }
+    var dialogAction by remember { mutableStateOf("") }
+    var renameValue by remember { mutableStateOf("") }
+    var transferFile by remember { mutableStateOf<DocumentFile?>(null) }
+    var transferFiles by remember { mutableStateOf<List<DocumentFile>>(emptyList()) }
+    var transferAction by remember { mutableStateOf("") }
+    var showConflictDialog by remember { mutableStateOf(false) }
+    var conflictDestination by remember { mutableStateOf<DocumentFile?>(null) }
+    var conflictSources by remember { mutableStateOf<List<DocumentFile>>(emptyList()) }
+    var conflictAction by remember { mutableStateOf("") }
+    var conflictNames by remember { mutableStateOf<List<String>>(emptyList()) }
+    var detailsFile by remember { mutableStateOf<DocumentFile?>(null) }
+    var selectionMode by remember { mutableStateOf(false) }
+    var showBatchDeleteDialog by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+    var sortOption by remember { mutableStateOf("Name") }
+    var sortDescending by remember { mutableStateOf(false) }
+    var gridView by remember { mutableStateOf(false) }
+    var showShortcutsDialog by remember { mutableStateOf(false) }
+    var bookmarks by remember { mutableStateOf(FolderShortcutStore.load(context, "bookmarks")) }
+    var recentFolders by remember { mutableStateOf(FolderShortcutStore.load(context, "recent")) }
+    val selectedUris = remember { mutableStateListOf<String>() }
+    val visibleChildren = children.filter { file ->
+        val query = searchQuery.trim()
+        query.isEmpty() || file.name.orEmpty().contains(query, ignoreCase = true) ||
+            (file.type ?: "").contains(query, ignoreCase = true)
+    }.let { files ->
+        val comparator: Comparator<DocumentFile> = when (sortOption) {
+            "Date modified" -> compareBy { it.lastModified() }
+            "Size" -> compareBy { it.length() }
+            "Type" -> compareBy { if (it.isDirectory) "folder" else it.type.orEmpty().lowercase(java.util.Locale.ROOT) }
+            else -> compareBy { it.name.orEmpty().lowercase(java.util.Locale.ROOT) }
+        }
+        files.sortedWith(
+            compareBy<DocumentFile> { !it.isDirectory }
+                .then(comparator.let { if (sortDescending) it.reversed() else it })
+        )
+    }
+
+    fun recordRecent(stack: List<DocumentFile>) {
+        val rootUri = context.getSharedPreferences("argos_files", android.content.Context.MODE_PRIVATE)
+            .getString("last_opened_tree_uri", null) ?: return
+        val shortcut = FolderShortcutStore.fromStack(rootUri, stack) ?: return
+        recentFolders = FolderShortcutStore.add(context, "recent", shortcut, limit = 12)
+    }
+
+    fun showFolder(folder: DocumentFile) {
+        val nextStack = browserState.folderStack + folder
+        browserViewModel.openFolder(folder)
+        recordRecent(nextStack)
+        selectedUris.clear()
+        selectionMode = false
+        searchQuery = ""
+    }
+
+    fun openShortcut(shortcut: FolderShortcut) {
+        scope.launch {
+            val resolvedStack = withContext(Dispatchers.IO) {
+                FolderShortcutStore.resolveStack(context, shortcut)
+            }
+            if (resolvedStack == null) {
+                bookmarks = FolderShortcutStore.remove(context, "bookmarks", shortcut)
+                recentFolders = FolderShortcutStore.remove(context, "recent", shortcut)
+                snackbarHostState.showSnackbar("This folder is no longer available.")
+            } else {
+                browserViewModel.openFolderStack(resolvedStack)
+                selectedUris.clear()
+                selectionMode = false
+                searchQuery = ""
+                showShortcutsDialog = false
+            }
+        }
+    }
+
+    fun toggleBookmark() {
+        val stack = folderStack
+        val rootUri = context.getSharedPreferences("argos_files", android.content.Context.MODE_PRIVATE)
+            .getString("last_opened_tree_uri", null) ?: return
+        val shortcut = FolderShortcutStore.fromStack(rootUri, stack) ?: return
+        val exists = bookmarks.any { it.documentIds == shortcut.documentIds && it.rootUri == shortcut.rootUri }
+        bookmarks = if (exists) {
+            FolderShortcutStore.remove(context, "bookmarks", shortcut)
+        } else {
+            FolderShortcutStore.add(context, "bookmarks", shortcut, limit = 100)
+        }
+    }
+
+    fun refreshFolder() {
+        browserViewModel.refreshFolder()
+    }
+
+    LaunchedEffect(browserState.errorMessage) {
+        browserState.errorMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            browserViewModel.clearError()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val preferences = context.getSharedPreferences("argos_files", android.content.Context.MODE_PRIVATE)
+        val savedUri = preferences.getString("last_opened_tree_uri", null)
+        if (savedUri != null) {
+            val treeUri = runCatching { Uri.parse(savedUri) }.getOrNull()
+            val hasPersistedAccess = treeUri != null && context.contentResolver.persistedUriPermissions.any {
+                it.uri == treeUri && it.isReadPermission && it.isWritePermission
+            }
+            val root = if (hasPersistedAccess) {
+                runCatching { DocumentFile.fromTreeUri(context, treeUri!!) }.getOrNull()
+            } else null
+            if (root != null) {
+                browserViewModel.openFolder(root, resetStack = true)
+                recordRecent(listOf(root))
+            } else {
+                preferences.edit().remove("last_opened_tree_uri").apply()
+            }
+        }
+    }
+
+    fun shareFile(file: DocumentFile) {
+        if (file.isDirectory) return
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = file.type ?: "*/*"
+            putExtra(Intent.EXTRA_STREAM, file.uri)
+            clipData = ClipData.newUri(context.contentResolver, file.name, file.uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            context.startActivity(Intent.createChooser(intent, "Share file"))
+        } catch (_: android.content.ActivityNotFoundException) {
+            scope.launch { snackbarHostState.showSnackbar("No app is available to share this file.") }
+        } catch (_: SecurityException) {
+            scope.launch { snackbarHostState.showSnackbar("Share permission is unavailable for this file.") }
+        }
+    }
+
+    fun shareSelectedFiles() {
+        val selected = children.filter { it.uri.toString() in selectedUris }
+        val files = selected.filterNot { it.isDirectory }
+        if (files.isEmpty()) {
+            scope.launch { snackbarHostState.showSnackbar("Select at least one file to share.") }
+            return
+        }
+        val uris = ArrayList(files.map { it.uri })
+        val clip = ClipData.newUri(context.contentResolver, files.first().name, files.first().uri).apply {
+            files.drop(1).forEach { addItem(ClipData.Item(it.uri)) }
+        }
+        val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = files.map { it.type }.distinct().singleOrNull() ?: "*/*"
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            clipData = clip
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            context.startActivity(Intent.createChooser(intent, "Share selected files"))
+            if (files.size != selected.size) {
+                scope.launch { snackbarHostState.showSnackbar("Folders were excluded from sharing.") }
+            }
+        } catch (_: android.content.ActivityNotFoundException) {
+            scope.launch { snackbarHostState.showSnackbar("No app is available to share these files.") }
+        } catch (_: SecurityException) {
+            scope.launch { snackbarHostState.showSnackbar("Share permission is unavailable for one or more files.") }
+        }
+    }
+
+    fun openFile(file: DocumentFile) {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(file.uri, file.type ?: "*/*")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            context.startActivity(Intent.createChooser(intent, "Open file"))
+        } catch (_: android.content.ActivityNotFoundException) {
+            scope.launch { snackbarHostState.showSnackbar("No compatible app is available to open this file.") }
+        } catch (_: SecurityException) {
+            scope.launch { snackbarHostState.showSnackbar("Access permission is unavailable for this file.") }
+        }
+    }
+
+    fun executeTransfer(
+        sources: List<DocumentFile>,
+        action: String,
+        destination: DocumentFile,
+        replaceExisting: Boolean,
+        skipExisting: Boolean = false
+    ) {
+        scope.launch {
+            isWorking = true
+            transferJob = currentCoroutineContext()[Job]
+            transferProgressFraction = 0f
+            transferIndeterminate = true
+            var completed = 0
+            var skipped = 0
+            val failures = mutableListOf<String>()
+            val result = runCatching {
+                sources.forEachIndexed { index, source ->
+                    currentCoroutineContext().ensureActive()
+                    transferProgress = "${index + 1}/${sources.size} · ${source.name ?: "item"} · Preparing"
+                    try {
+                        val exists = withContext(Dispatchers.IO) {
+                            destination.listFiles().any { it.name.equals(source.name, ignoreCase = true) }
+                        }
+                        if (skipExisting && exists) {
+                            skipped++
+                            return@forEachIndexed
+                        }
+                        withContext(Dispatchers.IO) {
+                            val onProgress: (Long, Long) -> Unit = { copied, total ->
+                                scope.launch {
+                                    if (isWorking) {
+                                        transferProgress = "${index + 1}/${sources.size} · ${source.name ?: "item"} · ${formatBytes(copied)} / ${formatBytes(total)}"
+                                        transferIndeterminate = total <= 0L
+                                        transferProgressFraction = if (total > 0L) {
+                                            (copied.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
+                                        } else 0f
+                                    }
+                                }
+                            }
+                            if (action == "Copy") {
+                                SafFileOperations.copy(context.contentResolver, source, destination, onProgress, replaceExisting, skipExisting)
+                            } else {
+                                SafFileOperations.move(context.contentResolver, source, destination, onProgress, replaceExisting, skipExisting)
+                            }
+                        }
+                        completed++
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        failures += "${source.name ?: "item"}: ${error.message ?: "failed"}"
+                    }
+                }
+                buildString {
+                    append("$completed completed")
+                    if (skipped > 0) append(" · $skipped skipped")
+                    if (failures.isNotEmpty()) {
+                        append(" · ${failures.size} failed")
+                        append("\n")
+                        append(failures.take(8).joinToString("\n"))
+                        if (failures.size > 8) append("\n…and ${failures.size - 8} more")
+                    }
+                }
+            }
+            withContext(NonCancellable) {
+                transferJob = null
+                transferProgress = ""
+                transferProgressFraction = 0f
+                transferIndeterminate = true
+                isWorking = false
+                result.onSuccess { summary ->
+                    snackbarHostState.showSnackbar(summary)
+                    refreshFolder()
+                }.onFailure {
+                    snackbarHostState.showSnackbar(if (it is CancellationException) "Operation cancelled." else it.message ?: "Unable to complete this operation.")
+                    refreshFolder()
+                }
+            }
+        }
+    }
+
+    val destinationPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        val sources = transferFiles.ifEmpty { listOfNotNull(transferFile) }
+        val action = transferAction
+        transferFile = null
+        transferFiles = emptyList()
+        transferAction = ""
+        if (uri != null && sources.isNotEmpty()) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            }
+            val destination = DocumentFile.fromTreeUri(context, uri)
+            if (destination != null) {
+                scope.launch {
+                    val conflicts = withContext(Dispatchers.IO) {
+                        val names = destination.listFiles().mapNotNull { it.name }.toSet()
+                        sources.filter { source -> source.name?.let { name -> names.any { it.equals(name, true) } } == true }
+                    }
+                    if (conflicts.isEmpty()) {
+                        executeTransfer(sources, action, destination, false)
+                    } else {
+                        conflictSources = sources
+                        conflictAction = action
+                        conflictDestination = destination
+                        conflictNames = conflicts.map { it.name ?: "item" }
+                        showConflictDialog = true
+                    }
+                }
+            }
+        }
+    }
+
+    fun startTransfer(file: DocumentFile, action: String) {
+        transferFile = file
+        transferFiles = emptyList()
+        transferAction = action
+        destinationPicker.launch(null)
+    }
+
+    fun startBatchTransfer(action: String) {
+        transferFile = null
+        transferFiles = children.filter { it.uri.toString() in selectedUris }
+        transferAction = action
+        destinationPicker.launch(null)
+    }
+
+    val folderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val persisted = runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                context.contentResolver.persistedUriPermissions.any {
+                    it.uri == uri && it.isReadPermission && it.isWritePermission
+                }
+            }.getOrDefault(false)
+            if (persisted) {
+                context.getSharedPreferences("argos_files", android.content.Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("last_opened_tree_uri", uri.toString())
+                    .apply()
+            } else {
+                scope.launch {
+                    snackbarHostState.showSnackbar("Folder access will not be restored after the app closes.")
+                }
+            }
+            DocumentFile.fromTreeUri(context, uri)?.let { root ->
+                browserViewModel.openFolder(root, resetStack = true)
+                if (persisted) recordRecent(listOf(root))
+                selectedUris.clear()
+                selectionMode = false
+                searchQuery = ""
+            }
+        }
+    }
+
+    if (showShortcutsDialog) {
+        AlertDialog(
+            onDismissRequest = { showShortcutsDialog = false },
+            title = { Text("Bookmarks and recent folders") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("BOOKMARKS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    if (bookmarks.isEmpty()) Text("No bookmarked folders.", style = MaterialTheme.typography.bodySmall)
+                    bookmarks.forEach { shortcut ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { openShortcut(shortcut) }, modifier = Modifier.weight(1f)) {
+                                Text(shortcut.name, maxLines = 1)
+                            }
+                            TextButton(onClick = {
+                                bookmarks = FolderShortcutStore.remove(context, "bookmarks", shortcut)
+                            }) { Text("Remove") }
+                        }
+                    }
+                    Text("RECENT", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    if (recentFolders.isEmpty()) Text("No recent folders.", style = MaterialTheme.typography.bodySmall)
+                    recentFolders.forEach { shortcut ->
+                        TextButton(onClick = { openShortcut(shortcut) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(shortcut.name, maxLines = 1)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showShortcutsDialog = false }) { Text("Close") }
+            }
+        )
+    }
+
+    if (showConflictDialog) {
+        FileConflictDialog(
+            conflictNames = conflictNames,
+            onReplace = {
+                val destination = conflictDestination
+                val sources = conflictSources
+                val action = conflictAction
+                showConflictDialog = false
+                conflictDestination = null
+                conflictSources = emptyList()
+                conflictNames = emptyList()
+                if (destination != null && sources.isNotEmpty()) {
+                    executeTransfer(sources, action, destination, true)
+                }
+            },
+            onKeepBoth = {
+                val destination = conflictDestination
+                val sources = conflictSources
+                val action = conflictAction
+                showConflictDialog = false
+                conflictDestination = null
+                conflictSources = emptyList()
+                conflictNames = emptyList()
+                if (destination != null && sources.isNotEmpty()) {
+                    executeTransfer(sources, action, destination, false)
+                }
+            },
+            onSkipExisting = {
+                val destination = conflictDestination
+                val sources = conflictSources
+                val action = conflictAction
+                showConflictDialog = false
+                conflictDestination = null
+                conflictSources = emptyList()
+                conflictNames = emptyList()
+                if (destination != null && sources.isNotEmpty()) {
+                    executeTransfer(sources, action, destination, false, skipExisting = true)
+                }
+            },
+            onCancel = {
+                showConflictDialog = false
+                conflictDestination = null
+                conflictSources = emptyList()
+                conflictNames = emptyList()
+            }
+        )
+    }
+
+    if (showBatchDeleteDialog) {
+        FileBatchDeleteDialog(
+            itemCount = selectedUris.size,
+            isWorking = isWorking,
+            onDelete = {
+                val targets = children.filter { it.uri.toString() in selectedUris }
+                scope.launch {
+                    isWorking = true
+                    val results = withContext(Dispatchers.IO) {
+                        targets.map { item -> runCatching { SafFileOperations.delete(item) }.getOrDefault(false) }
+                    }
+                    isWorking = false
+                    showBatchDeleteDialog = false
+                    val deleted = results.count { it }
+                    val failed = results.size - deleted
+                    selectedUris.clear()
+                    selectionMode = false
+                    snackbarHostState.showSnackbar(
+                        if (failed == 0) "${deleted} item deleted."
+                        else "${deleted} deleted; ${failed} could not be deleted."
+                    )
+                    refreshFolder()
+                }
+            },
+            onCancel = { showBatchDeleteDialog = false }
+        )
+    }
+
+    FileDetailsDialog(file = detailsFile, onDismiss = { detailsFile = null })
+
+    if (dialogFile != null) {
+        val target = dialogFile!!
+        when (dialogAction) {
+            "rename" -> AlertDialog(
+                onDismissRequest = { dialogFile = null },
+                title = { Text("Rename") },
+                text = {
+                    OutlinedTextField(
+                        value = renameValue,
+                        onValueChange = { renameValue = it },
+                        singleLine = true,
+                        label = { Text("New name") }
+                    )
+                },
+                confirmButton = {
+                    TextButton(enabled = renameValue.isNotBlank() && !isWorking, onClick = {
+                        scope.launch {
+                            isWorking = true
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching { SafFileOperations.rename(target, renameValue) }
+                            }
+                            isWorking = false
+                            dialogFile = null
+                            result.onSuccess { ok ->
+                                snackbarHostState.showSnackbar(if (ok) "Name changed." else "Unable to rename item.")
+                                refreshFolder()
+                            }.onFailure {
+                                snackbarHostState.showSnackbar(it.message ?: "Unable to rename item.")
+                            }
+                        }
+                    }) { Text("Rename") }
+                },
+                dismissButton = { TextButton(onClick = { dialogFile = null }) { Text("Cancel") } }
+            )
+            "delete" -> AlertDialog(
+                onDismissRequest = { dialogFile = null },
+                title = { Text("Delete item?") },
+                text = { Text("${target.name ?: "Selected item"} will be permanently deleted.") },
+                confirmButton = {
+                    TextButton(enabled = !isWorking, onClick = {
+                        scope.launch {
+                            isWorking = true
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching { SafFileOperations.delete(target) }
+                            }
+                            isWorking = false
+                            dialogFile = null
+                            result.onSuccess { ok ->
+                                snackbarHostState.showSnackbar(if (ok) "Item deleted." else "Unable to delete item.")
+                                refreshFolder()
+                            }.onFailure {
+                                snackbarHostState.showSnackbar(it.message ?: "Unable to delete item.")
+                            }
+                        }
+                    }) { Text("Delete") }
+                },
+                dismissButton = { TextButton(onClick = { dialogFile = null }) { Text("Cancel") } }
+            )
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("Argos Files", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            currentFolder?.name ?: "Your files, under your control",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                navigationIcon = {
+                    if (folderStack.size > 1) {
+                        IconButton(onClick = {
+                            browserViewModel.navigateBack()
+                        }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                    }
+                },
+                actions = {
+                    if (currentFolder != null) {
+                        IconButton(onClick = { toggleBookmark() }, enabled = !isWorking) {
+                            Icon(
+                                Icons.Default.Star,
+                                contentDescription = if (bookmarks.any { it.rootUri == context.getSharedPreferences("argos_files", android.content.Context.MODE_PRIVATE).getString("last_opened_tree_uri", null) && it.documentIds == FolderShortcutStore.idsFromStack(folderStack) }) "Remove bookmark" else "Bookmark folder",
+                                tint = if (bookmarks.any { it.rootUri == context.getSharedPreferences("argos_files", android.content.Context.MODE_PRIVATE).getString("last_opened_tree_uri", null) && it.documentIds == FolderShortcutStore.idsFromStack(folderStack) }) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = { showShortcutsDialog = true }, enabled = !isWorking) {
+                            Icon(Icons.Default.History, contentDescription = "Bookmarks and recent folders")
+                        }
+                        IconButton(onClick = { gridView = !gridView }, enabled = !isWorking) {
+                            Icon(
+                                if (gridView) Icons.Default.ViewList else Icons.Default.GridView,
+                                contentDescription = if (gridView) "Switch to list view" else "Switch to grid view"
+                            )
+                        }
+                        androidx.compose.foundation.layout.Box {
+                            IconButton(onClick = { sortMenuExpanded = true }, enabled = !isWorking) {
+                                Icon(Icons.Default.Sort, contentDescription = "Sort files")
+                            }
+                            DropdownMenu(
+                                expanded = sortMenuExpanded,
+                                onDismissRequest = { sortMenuExpanded = false }
+                            ) {
+                                listOf("Name", "Date modified", "Size", "Type").forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(if (sortOption == option) "✓ $option ${if (sortDescending) "↓" else "↑"}" else option) },
+                                        onClick = {
+                                            if (sortOption == option) sortDescending = !sortDescending
+                                            else {
+                                                sortOption = option
+                                                sortDescending = false
+                                            }
+                                            sortMenuExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (currentFolder != null && selectionMode && selectedUris.isNotEmpty()) {
+                        IconButton(onClick = { shareSelectedFiles() }, enabled = !isWorking) {
+                            Icon(Icons.Default.Share, contentDescription = "Share selected files")
+                        }
+                        IconButton(onClick = { startBatchTransfer("Copy") }, enabled = !isWorking) {
+                            Icon(Icons.Default.Folder, contentDescription = "Copy selected items")
+                        }
+                        IconButton(onClick = { startBatchTransfer("Move") }, enabled = !isWorking) {
+                            Icon(Icons.Default.FolderOpen, contentDescription = "Move selected items")
+                        }
+                        IconButton(onClick = { showBatchDeleteDialog = true }, enabled = !isWorking) {
+                            Icon(Icons.Default.Delete, contentDescription = "Delete selected items")
+                        }
+                    }
+                    if (currentFolder != null) {
+                        IconButton(onClick = {
+                            selectionMode = !selectionMode
+                            selectedUris.clear()
+                        }) {
+                            Icon(Icons.Default.CheckBox, contentDescription = if (selectionMode) "Clear selection" else "Select multiple items")
+                        }
+                    }
+                    IconButton(onClick = { folderPicker.launch(null) }, enabled = !isWorking) {
+                        Icon(Icons.Default.FolderOpen, contentDescription = "Choose folder")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Spacer(Modifier.height(4.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+            ) {
+                Row(
+                    modifier = Modifier.padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(Icons.Default.Storage, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Column(Modifier.weight(1f)) {
+                        Text("Storage browser", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Choose a folder to browse your files.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                    Button(onClick = { folderPicker.launch(null) }) { Text("Choose") }
+                }
+            }
+            if (currentFolder != null && folderStack.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    folderStack.forEachIndexed { index, folder ->
+                        if (index > 0) {
+                            Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(
+                            onClick = {
+                                browserViewModel.navigateTo(folder)
+                                recordRecent(folderStack.take(index + 1))
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                folder.name ?: "Storage",
+                                maxLines = 1,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (index == folderStack.lastIndex) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (selectionMode) "${selectedUris.size} selected" else "Files and folders",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.weight(1f))
+                if (selectionMode) {
+                    TextButton(onClick = {
+                        val visibleKeys = visibleChildren.map { it.uri.toString() }
+                        if (visibleKeys.all { it in selectedUris }) selectedUris.removeAll(visibleKeys.toSet())
+                        else visibleKeys.filterNot { it in selectedUris }.forEach { selectedUris.add(it) }
+                    }, enabled = visibleChildren.isNotEmpty()) {
+                        Text(if (visibleChildren.all { it.uri.toString() in selectedUris }) "Deselect all" else "Select all")
+                    }
+                } else {
+                    Text("${children.size} item", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (currentFolder != null) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    label = { Text("Search this folder") }
+                )
+            }
+            if (isWorking) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator()
+                    Column(Modifier.weight(1f)) {
+                        Text("File operation in progress…")
+                        if (transferProgress.isNotBlank()) Text(transferProgress, style = MaterialTheme.typography.labelSmall)
+                        if (transferIndeterminate) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        } else {
+                            LinearProgressIndicator(
+                                progress = { transferProgressFraction },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                    TextButton(onClick = { transferJob?.cancel() }) { Text("Cancel") }
+                }
+            }
+            if (currentFolder == null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
+                    Column(modifier = Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.height(12.dp))
+                        Text("No folder selected", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Grant access using Android's secure folder picker.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else if (isLoading) {
+                CircularProgressIndicator(modifier = Modifier.padding(24.dp))
+            } else if (children.isEmpty()) {
+                Text("This folder is empty.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (visibleChildren.isEmpty()) {
+                Text("No matching items found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                if (gridView) {
+                    FileItemsGrid(
+                        files = visibleChildren,
+                        selectedUris = selectedUris.toSet(),
+                        selectionMode = selectionMode,
+                        onOpen = { file ->
+                            if (selectionMode) {
+                                val key = file.uri.toString()
+                                if (key in selectedUris) selectedUris.remove(key) else selectedUris.add(key)
+                            } else if (file.isDirectory) showFolder(file) else openFile(file)
+                        },
+                        onSelectionChange = { file, checked ->
+                            val key = file.uri.toString()
+                            if (checked && key !in selectedUris) selectedUris.add(key)
+                            else if (!checked) selectedUris.remove(key)
+                        },
+                        actions = { file ->
+                            FileItemActionButton(
+                                file = file,
+                                expanded = menuFile?.uri == file.uri,
+                                onExpand = { menuFile = file },
+                                onDismiss = { menuFile = null },
+                                onDetails = { menuFile = null; detailsFile = file },
+                                onShare = { menuFile = null; shareFile(file) },
+                                onRename = {
+                                    menuFile = null
+                                    dialogFile = file
+                                    dialogAction = "rename"
+                                    renameValue = file.name.orEmpty()
+                                },
+                                onCopy = { menuFile = null; startTransfer(file, "Copy") },
+                                onMove = { menuFile = null; startTransfer(file, "Move") },
+                                onDelete = {
+                                    menuFile = null
+                                    dialogFile = file
+                                    dialogAction = "delete"
+                                }
+                            )
+                        }
+                    )
+                } else {
+                    FileItemsList(
+                        files = visibleChildren,
+                        selectedUris = selectedUris.toSet(),
+                        selectionMode = selectionMode,
+                        onOpen = { file ->
+                            if (selectionMode) {
+                                val key = file.uri.toString()
+                                if (key in selectedUris) selectedUris.remove(key) else selectedUris.add(key)
+                            } else if (file.isDirectory) showFolder(file) else openFile(file)
+                        },
+                        onSelectionChange = { file, checked ->
+                            val key = file.uri.toString()
+                            if (checked && key !in selectedUris) selectedUris.add(key)
+                            else if (!checked) selectedUris.remove(key)
+                        },
+                        actions = { file ->
+                            FileItemActionButton(
+                                file = file,
+                                expanded = menuFile?.uri == file.uri,
+                                onExpand = { menuFile = file },
+                                onDismiss = { menuFile = null },
+                                onDetails = { menuFile = null; detailsFile = file },
+                                onShare = { menuFile = null; shareFile(file) },
+                                onRename = {
+                                    menuFile = null
+                                    dialogFile = file
+                                    dialogAction = "rename"
+                                    renameValue = file.name.orEmpty()
+                                },
+                                onCopy = { menuFile = null; startTransfer(file, "Copy") },
+                                onMove = { menuFile = null; startTransfer(file, "Move") },
+                                onDelete = {
+                                    menuFile = null
+                                    dialogFile = file
+                                    dialogAction = "delete"
+                                }
+                            )
+                        }
+                    )
+                }
+        }
+    }
+}
+
