@@ -36,6 +36,9 @@ object SafFileOperations {
         require(!source.isDirectory || !isSameOrDescendant(source, destination)) {
             "फोल्डर स्वतःच्या आत हलवता येत नाही."
         }
+        // Moving an item into its current parent must be a no-op, not a copy-and-rename.
+        if (source.parentFile?.uri == destination.uri) return source
+
         val copied = copy(resolver, source, destination)
         currentCoroutineContext().ensureActive()
         if (!source.delete()) error("कॉपी झाली; पण मूळ आयटम हटवता आला नाही. दोन्ही प्रती तपासा.")
