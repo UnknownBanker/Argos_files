@@ -20,20 +20,26 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -49,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
+import com.argos.files.data.SafFileOperations
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,6 +70,13 @@ fun ArgosApp() {
     val currentFolder = folderStack.lastOrNull()
     val children = remember { mutableStateListOf<DocumentFile>() }
     var isLoading by remember { mutableStateOf(false) }
+    var isWorking by remember { mutableStateOf(false) }
+    var menuFile by remember { mutableStateOf<DocumentFile?>(null) }
+    var dialogFile by remember { mutableStateOf<DocumentFile?>(null) }
+    var dialogAction by remember { mutableStateOf("") }
+    var renameValue by remember { mutableStateOf("") }
+    var transferFile by remember { mutableStateOf<DocumentFile?>(null) }
+    var transferAction by remember { mutableStateOf("") }
 
     fun showFolder(folder: DocumentFile, addToStack: Boolean = true) {
         scope.launch {
@@ -86,6 +100,10 @@ fun ArgosApp() {
         }
     }
 
+    fun refreshFolder() {
+        currentFolder?.let { showFolder(it, addToStack = false) }
+    }
+
     fun openFile(file: DocumentFile) {
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(file.uri, file.type ?: "*/*")
@@ -94,12 +112,54 @@ fun ArgosApp() {
         try {
             context.startActivity(Intent.createChooser(intent, "फाइल उघडा"))
         } catch (_: android.content.ActivityNotFoundException) {
-            scope.launch {
-                snackbarHostState.showSnackbar("ही फाइल उघडण्यासाठी योग्य ॲप उपलब्ध नाही.")
-            }
+            scope.launch { snackbarHostState.showSnackbar("ही फाइल उघडण्यासाठी योग्य ॲप उपलब्ध नाही.") }
         } catch (_: SecurityException) {
-            scope.launch {
-                snackbarHostState.showSnackbar("या फाइलसाठी प्रवेश परवानगी उपलब्ध नाही.")
+            scope.launch { snackbarHostState.showSnackbar("या फाइलसाठी प्रवेश परवानगी उपलब्ध नाही.") }
+        }
+    }
+
+    fun startTransfer(file: DocumentFile, action: String) {
+        transferFile = file
+        transferAction = action
+        destinationPicker.launch(null)
+    }
+
+    val destinationPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        val source = transferFile
+        val action = transferAction
+        transferFile = null
+        transferAction = ""
+        if (uri != null && source != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            }
+            val destination = DocumentFile.fromTreeUri(context, uri)
+            if (destination != null) {
+                scope.launch {
+                    isWorking = true
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching {
+                            if (action == "कॉपी") {
+                                SafFileOperations.copy(context.contentResolver, source, destination)
+                            } else {
+                                SafFileOperations.move(context.contentResolver, source, destination)
+                            }
+                        }
+                    }
+                    isWorking = false
+                    result.onSuccess {
+                        snackbarHostState.showSnackbar(if (action == "कॉपी") "कॉपी पूर्ण झाली." else "हलवणे पूर्ण झाले.")
+                        refreshFolder()
+                    }.onFailure {
+                        snackbarHostState.showSnackbar(it.message ?: "ही क्रिया पूर्ण करता आली नाही.")
+                        refreshFolder()
+                    }
+                }
             }
         }
     }
@@ -119,6 +179,67 @@ fun ArgosApp() {
                 children.clear()
                 showFolder(root)
             }
+        }
+    }
+
+    if (dialogFile != null) {
+        val target = dialogFile!!
+        when (dialogAction) {
+            "rename" -> AlertDialog(
+                onDismissRequest = { dialogFile = null },
+                title = { Text("नाव बदला") },
+                text = {
+                    OutlinedTextField(
+                        value = renameValue,
+                        onValueChange = { renameValue = it },
+                        singleLine = true,
+                        label = { Text("नवीन नाव") }
+                    )
+                },
+                confirmButton = {
+                    TextButton(enabled = renameValue.isNotBlank() && !isWorking, onClick = {
+                        scope.launch {
+                            isWorking = true
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching { SafFileOperations.rename(target, renameValue) }
+                            }
+                            isWorking = false
+                            dialogFile = null
+                            result.onSuccess { ok ->
+                                snackbarHostState.showSnackbar(if (ok) "नाव बदलले." else "नाव बदलता आले नाही.")
+                                refreshFolder()
+                            }.onFailure {
+                                snackbarHostState.showSnackbar(it.message ?: "नाव बदलता आले नाही.")
+                            }
+                        }
+                    }) { Text("बदला") }
+                },
+                dismissButton = { TextButton(onClick = { dialogFile = null }) { Text("रद्द करा") } }
+            )
+            "delete" -> AlertDialog(
+                onDismissRequest = { dialogFile = null },
+                title = { Text("हटवायचे आहे?") },
+                text = { Text("${target.name ?: "निवडलेला आयटम"} कायमचा हटवला जाईल.") },
+                confirmButton = {
+                    TextButton(enabled = !isWorking, onClick = {
+                        scope.launch {
+                            isWorking = true
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching { SafFileOperations.delete(target) }
+                            }
+                            isWorking = false
+                            dialogFile = null
+                            result.onSuccess { ok ->
+                                snackbarHostState.showSnackbar(if (ok) "आयटम हटवला." else "आयटम हटवता आला नाही.")
+                                refreshFolder()
+                            }.onFailure {
+                                snackbarHostState.showSnackbar(it.message ?: "हटवता आले नाही.")
+                            }
+                        }
+                    }) { Text("हटवा") }
+                },
+                dismissButton = { TextButton(onClick = { dialogFile = null }) { Text("रद्द करा") } }
+            )
         }
     }
 
@@ -186,6 +307,12 @@ fun ArgosApp() {
                 Spacer(Modifier.weight(1f))
                 Text("${children.size} आयटम", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (isWorking) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator()
+                    Text("फाइल ऑपरेशन सुरू आहे…")
+                }
+            }
             if (currentFolder == null) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -215,24 +342,59 @@ fun ArgosApp() {
                 ) {
                     items(children, key = { it.uri.toString() }) { file ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                if (file.isDirectory) showFolder(file) else openFile(file)
-                            }.padding(vertical = 12.dp, horizontal = 4.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                if (file.isDirectory) Icons.Default.Folder else Icons.Default.Storage,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Column(Modifier.weight(1f)) {
-                                Text(file.name ?: "नाव नसलेली फाइल", style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    if (file.isDirectory) "फोल्डर" else file.type ?: "फाइल",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Row(
+                                modifier = Modifier.weight(1f).clickable {
+                                    if (file.isDirectory) showFolder(file) else openFile(file)
+                                }.padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Icon(
+                                    if (file.isDirectory) Icons.Default.Folder else Icons.Default.Storage,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
+                                Column(Modifier.weight(1f)) {
+                                    Text(file.name ?: "नाव नसलेली फाइल", style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        if (file.isDirectory) "फोल्डर" else file.type ?: "फाइल",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            androidx.compose.foundation.layout.Box {
+                                IconButton(onClick = { menuFile = file }) {
+                                    Icon(Icons.Default.MoreVert, contentDescription = "अधिक पर्याय")
+                                }
+                                DropdownMenu(
+                                    expanded = menuFile?.uri == file.uri,
+                                    onDismissRequest = { menuFile = null }
+                                ) {
+                                    DropdownMenuItem(text = { Text("नाव बदला") }, onClick = {
+                                        menuFile = null
+                                        dialogFile = file
+                                        dialogAction = "rename"
+                                        renameValue = file.name.orEmpty()
+                                    })
+                                    DropdownMenuItem(text = { Text("कॉपी करा") }, onClick = {
+                                        menuFile = null
+                                        startTransfer(file, "कॉपी")
+                                    })
+                                    DropdownMenuItem(text = { Text("हलवा") }, onClick = {
+                                        menuFile = null
+                                        startTransfer(file, "हलवा")
+                                    })
+                                    DropdownMenuItem(text = { Text("हटवा") }, onClick = {
+                                        menuFile = null
+                                        dialogFile = file
+                                        dialogAction = "delete"
+                                    })
+                                }
                             }
                         }
                     }
