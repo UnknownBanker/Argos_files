@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -118,11 +119,25 @@ fun ArgosApp() {
     var selectionMode by remember { mutableStateOf(false) }
     var showBatchDeleteDialog by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+    var sortOption by remember { mutableStateOf("Name") }
+    var sortDescending by remember { mutableStateOf(false) }
     val selectedUris = remember { mutableStateListOf<String>() }
     val visibleChildren = children.filter { file ->
         val query = searchQuery.trim()
         query.isEmpty() || file.name.orEmpty().contains(query, ignoreCase = true) ||
             (file.type ?: "").contains(query, ignoreCase = true)
+    }.let { files ->
+        val comparator: Comparator<DocumentFile> = when (sortOption) {
+            "Date modified" -> compareBy { it.lastModified() }
+            "Size" -> compareBy { it.length() }
+            "Type" -> compareBy { if (it.isDirectory) "folder" else it.type.orEmpty().lowercase(java.util.Locale.ROOT) }
+            else -> compareBy { it.name.orEmpty().lowercase(java.util.Locale.ROOT) }
+        }
+        files.sortedWith(
+            compareBy<DocumentFile> { !it.isDirectory }
+                .then(comparator.let { if (sortDescending) it.reversed() else it })
+        )
     }
 
     fun showFolder(folder: DocumentFile, addToStack: Boolean = true) {
@@ -605,6 +620,31 @@ fun ArgosApp() {
                     }
                 },
                 actions = {
+                    if (currentFolder != null) {
+                        androidx.compose.foundation.layout.Box {
+                            IconButton(onClick = { sortMenuExpanded = true }, enabled = !isWorking) {
+                                Icon(Icons.Default.Sort, contentDescription = "Sort files")
+                            }
+                            DropdownMenu(
+                                expanded = sortMenuExpanded,
+                                onDismissRequest = { sortMenuExpanded = false }
+                            ) {
+                                listOf("Name", "Date modified", "Size", "Type").forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(if (sortOption == option) "✓ $option" else option) },
+                                        onClick = {
+                                            if (sortOption == option) sortDescending = !sortDescending
+                                            else {
+                                                sortOption = option
+                                                sortDescending = false
+                                            }
+                                            sortMenuExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                     if (currentFolder != null && selectionMode && selectedUris.isNotEmpty()) {
                         IconButton(onClick = { shareSelectedFiles() }, enabled = !isWorking) {
                             Icon(Icons.Default.Share, contentDescription = "Share selected files")
