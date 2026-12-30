@@ -73,7 +73,12 @@ object SafFileOperations {
         val name = uniqueName(parent, source.name ?: "New item", source.isDirectory)
         if (source.isDirectory) {
             val target = parent.createDirectory(name) ?: return null
-            val entries = runCatching { source.listFiles().toList() }.getOrElse {
+            val entries = try {
+                source.listFiles().toList()
+            } catch (cancelled: CancellationException) {
+                deleteTree(target)
+                throw cancelled
+            } catch (_: Exception) {
                 deleteTree(target)
                 return null
             }
@@ -88,6 +93,9 @@ object SafFileOperations {
             } catch (cancelled: CancellationException) {
                 deleteTree(target)
                 throw cancelled
+            } catch (_: Exception) {
+                deleteTree(target)
+                return null
             }
             return target
         }
