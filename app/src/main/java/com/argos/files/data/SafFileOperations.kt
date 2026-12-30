@@ -62,8 +62,7 @@ object SafFileOperations {
             val target = parent.createDirectory(name) ?: return null
             source.listFiles().forEach { child ->
                 if (copyEntry(resolver, child, target) == null) {
-                    target.listFiles().forEach { it.delete() }
-                    target.delete()
+                    deleteTree(target)
                     return null
                 }
             }
@@ -82,6 +81,13 @@ object SafFileOperations {
             return null
         }
         return target
+    }
+
+    private fun deleteTree(document: DocumentFile) {
+        if (document.isDirectory) {
+            document.listFiles().forEach { child -> deleteTree(child) }
+        }
+        document.delete()
     }
 
     private fun uniqueName(parent: DocumentFile, original: String, directory: Boolean): String {
