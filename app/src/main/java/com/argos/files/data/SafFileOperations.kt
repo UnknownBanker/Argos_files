@@ -47,12 +47,13 @@ object SafFileOperations {
 
         // Prefer provider-aware parent traversal; Document IDs are opaque for many SAF providers.
         var ancestor: DocumentFile? = destination
-        repeat(256) {
-            val current = ancestor ?: return false
+        var depth = 0
+        while (ancestor != null && depth < 256) {
+            val current = ancestor ?: break
             if (current.uri == source.uri) return true
             ancestor = runCatching { current.parentFile }.getOrNull()
+            depth++
         }
-
         // Fallback for providers whose DocumentFile implementation cannot expose parents.
         return runCatching {
             fun id(uri: android.net.Uri): String = if (uri.pathSegments.contains("document")) {

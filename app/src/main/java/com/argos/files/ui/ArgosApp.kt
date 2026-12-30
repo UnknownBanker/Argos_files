@@ -178,15 +178,18 @@ fun ArgosApp() {
                     val result = withContext(Dispatchers.IO) {
                         runCatching {
                             val failures = mutableListOf<String>()
+                            var completed = 0
                             sources.forEach { source ->
                                 runCatching {
                                     if (action == "कॉपी") SafFileOperations.copy(context.contentResolver, source, destination)
                                     else SafFileOperations.move(context.contentResolver, source, destination)
+                                }.onSuccess {
+                                    completed++
                                 }.onFailure { error ->
                                     failures += (source.name ?: "आयटम") + ": " + (error.message ?: "अयशस्वी")
                                 }
                             }
-                            if (failures.isNotEmpty()) error(failures.joinToString("\n"))
+                            if (failures.isNotEmpty()) error("$completed/${sources.size} पूर्ण. अयशस्वी: " + failures.joinToString("\n"))
                         }
                     }
                     isWorking = false
