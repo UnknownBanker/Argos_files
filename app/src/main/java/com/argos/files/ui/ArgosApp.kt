@@ -867,10 +867,26 @@ fun ArgosApp() {
                                                 IconButton(onClick = { menuFile = file }) {
                                                     Icon(Icons.Default.MoreVert, contentDescription = "More options")
                                                 }
-                                                DropdownMenu(
-                                                    expanded = menuFile?.uri == file.uri,
-                                                    onDismissRequest = { menuFile = null }
-                                                ) {
+                                                FileItemActionsMenu(
+                                    file = file,
+                                    expanded = menuFile?.uri == file.uri,
+                                    onDismiss = { menuFile = null },
+                                    onDetails = { menuFile = null; detailsFile = file },
+                                    onShare = { menuFile = null; shareFile(file) },
+                                    onRename = {
+                                        menuFile = null
+                                        dialogFile = file
+                                        dialogAction = "rename"
+                                        renameValue = file.name.orEmpty()
+                                    },
+                                    onCopy = { menuFile = null; startTransfer(file, "Copy") },
+                                    onMove = { menuFile = null; startTransfer(file, "Move") },
+                                    onDelete = {
+                                        menuFile = null
+                                        dialogFile = file
+                                        dialogAction = "delete"
+                                    }
+                                ) {
                                                     DropdownMenuItem(text = { Text("Details") }, onClick = {
                                                         menuFile = null
                                                         detailsFile = file
@@ -969,10 +985,26 @@ fun ArgosApp() {
                                     IconButton(onClick = { menuFile = file }) {
                                         Icon(Icons.Default.MoreVert, contentDescription = "More options")
                                     }
-                                    DropdownMenu(
-                                        expanded = menuFile?.uri == file.uri,
-                                        onDismissRequest = { menuFile = null }
-                                    ) {
+                                    FileItemActionsMenu(
+                                    file = file,
+                                    expanded = menuFile?.uri == file.uri,
+                                    onDismiss = { menuFile = null },
+                                    onDetails = { menuFile = null; detailsFile = file },
+                                    onShare = { menuFile = null; shareFile(file) },
+                                    onRename = {
+                                        menuFile = null
+                                        dialogFile = file
+                                        dialogAction = "rename"
+                                        renameValue = file.name.orEmpty()
+                                    },
+                                    onCopy = { menuFile = null; startTransfer(file, "Copy") },
+                                    onMove = { menuFile = null; startTransfer(file, "Move") },
+                                    onDelete = {
+                                        menuFile = null
+                                        dialogFile = file
+                                        dialogAction = "delete"
+                                    }
+                                ) {
                                         DropdownMenuItem(text = { Text("Details") }, onClick = {
                                             menuFile = null
                                             detailsFile = file
