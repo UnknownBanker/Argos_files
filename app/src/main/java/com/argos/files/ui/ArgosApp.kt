@@ -844,15 +844,3 @@ fun ArgosApp() {
     }
 }
 
-private fun formatFileSize(bytes: Long): String {
-    if (bytes < 0L) return "Unavailable"
-    if (bytes < 1024L) return "$bytes B"
-    val units = listOf("KB", "MB", "GB", "TB")
-    var value = bytes.toDouble()
-    var unit = -1
-    do {
-        value /= 1024.0
-        unit++
-    } while (value >= 1024.0 && unit < units.lastIndex)
-    return String.format(java.util.Locale.getDefault(), "%.1f %s", value, units[unit])
-}

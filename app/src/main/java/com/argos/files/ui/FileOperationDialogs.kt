@@ -23,9 +23,9 @@ internal fun FileConflictDialog(
         title = { Text("Matching names found") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("\${conflictNames.size} item(s) already exist in the selected destination.")
+                Text("${conflictNames.size} item(s) already exist in the selected destination.")
                 conflictNames.take(5).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
-                if (conflictNames.size > 5) Text("and \${conflictNames.size - 5} more…")
+                if (conflictNames.size > 5) Text("and ${conflictNames.size - 5} more…")
                 Text("Choose whether to replace existing items, keep both copies, or skip items whose names already exist.")
             }
         },
@@ -52,7 +52,7 @@ internal fun FileBatchDeleteDialog(
     AlertDialog(
         onDismissRequest = { if (!isWorking) onCancel() },
         title = { Text("Delete selected items?") },
-        text = { Text("\$itemCount item will be permanently deleted.") },
+        text = { Text("$itemCount item will be permanently deleted.") },
         confirmButton = {
             TextButton(enabled = !isWorking, onClick = onDelete) { Text("Delete") }
         },
@@ -77,11 +77,11 @@ internal fun FileDetailsDialog(
         title = { Text(file.name ?: "Item details") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Type: \${if (file.isDirectory) "Folder" else file.type ?: "Unknown"}")
+                Text("Type: ${if (file.isDirectory) "Folder" else file.type ?: "Unknown"}")
                 Text("Size: $size")
                 Text("Modified: $modified")
-                Text("Readable: \${if (file.canRead()) "Yes" else "No"}")
-                Text("Writable: \${if (file.canWrite()) "Yes" else "No"}")
+                Text("Readable: ${if (file.canRead()) "Yes" else "No"}")
+                Text("Writable: ${if (file.canWrite()) "Yes" else "No"}")
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
