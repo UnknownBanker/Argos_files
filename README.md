@@ -12,7 +12,7 @@ A modern Android file manager built independently with Kotlin, Jetpack Compose a
 
 ## Current foundation
 
-- Kotlin and Jetpack Compose UI.
+- Kotlin built into the Android Gradle Plugin; Compose compiler plugin aligned to Kotlin.
 - Material 3 theme with Android dynamic color support and system light/dark mode.
 - Storage Access Framework folder picker with persisted URI permissions.
 - Initial folder browsing through Android's `DocumentFile` API.
@@ -25,9 +25,9 @@ A modern Android file manager built independently with Kotlin, Jetpack Compose a
 
 The initial project configuration targets the stable toolchain available when this foundation was created:
 
-- Android Gradle Plugin 9.5.3
+- Android Gradle Plugin 9.6.0
 - Gradle 9.9.4
-- Kotlin 2.5.0
+- Kotlin 2.5.0 (AGP built-in Kotlin)
 - Jetpack Compose BOM 2026.12.00
 - Compose Material 3 1.5.0 (managed by the BOM)
 - JDK 17
