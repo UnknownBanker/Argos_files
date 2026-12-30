@@ -1,0 +1,32 @@
+name: Dependency Audit
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-audit:
+    name: Dependency Inventory (no APK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.9.4"
+      - name: Export runtime dependency report
+        run: gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath > dependency-report.txt
+      - name: Upload dependency report
+        uses: actions/upload-artifact@v4
+        with:
+          name: argos-files-dependency-report-${{ github.run_number }}
+          path: dependency-report.txt
+          if-no-files-found: error
+          retention-days: 14

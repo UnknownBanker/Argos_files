@@ -1,1 +1,75 @@
-# Argos_files
+# Argos Files
+
+A modern Android file manager built independently with Kotlin, Jetpack Compose and Material Design 3.
+
+## Project identity
+
+- Application: **Argos Files**
+- Application ID: `com.argos.files`
+- Development branch: `rebuild/argos-files`
+- License: Apache License 2.0
+- Minimum Android version: Android 8.0 (API 26)
+
+## Current foundation
+
+- Kotlin and Jetpack Compose UI.
+- Material 3 theme with Android dynamic color support and system light/dark mode.
+- Storage Access Framework folder picker with persisted URI permissions.
+- Initial folder browsing through Android's `DocumentFile` API.
+- Version catalog for centralized dependency management.
+- Manual GitHub Actions workflows.
+- Dedicated Debug APK workflow with SHA-256 checksum.
+- Separate lint/unit-test and dependency-inventory workflows; neither builds an APK.
+
+## Build environment
+
+The initial project configuration targets the stable toolchain available when this foundation was created:
+
+- Android Gradle Plugin 9.5.3
+- Gradle 9.9.4
+- Kotlin 2.5.0
+- Jetpack Compose BOM 2026.12.00
+- Compose Material 3 1.5.0 (managed by the BOM)
+- JDK 17
+- Android compile/target SDK 37
+
+The versions are centralized in `gradle/libs.versions.toml`. Keep plugin, Gradle, Kotlin, Compose compiler and Android SDK compatibility verified when upgrading.
+
+## Build locally
+
+Install JDK 17 and Android SDK 37, then install Gradle 9.9.4.
+
+```bash
+gradle :app:assembleDebug
+gradle :app:lintDebug :app:testDebugUnitTest
+```
+
+The Debug APK is generated at:
+
+```
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+Generate its checksum with:
+
+```bash
+sha256sum app/build/outputs/apk/debug/app-debug.apk
+```
+
+## GitHub Actions
+
+All workflows are manual (`workflow_dispatch`):
+
+1. **Debug APK** — the only workflow permitted to build an APK; uploads the APK and SHA-256 file.
+2. **Quality Checks** — runs lint and local unit tests only.
+3. **Dependency Audit** — exports the runtime dependency inventory only.
+
+Do not add APK-producing tasks to the quality or audit workflows.
+
+## Reference and licensing policy
+
+Material Files and Amaze File Manager are GPL-3.0 projects. They are used only as feature, architecture and UX references. Their GPL-covered source code is not copied into this Apache-2.0 project. Third-party dependencies must be reviewed for license compatibility before adoption.
+
+## Development status
+
+This repository currently contains the initial application foundation, not a feature-complete file manager. Copy/move, rename, delete, archive, search, tabs, network storage, root access and advanced file viewers remain planned work and must be implemented and tested before being advertised as available.

@@ -1,0 +1,44 @@
+package com.argos.files.ui.theme
+
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+
+private val LightColors = lightColorScheme(
+    primary = BrandBlue,
+    onPrimary = Color.White,
+    secondary = ColorTokens.Secondary,
+    surface = ColorTokens.Surface,
+    background = ColorTokens.Background
+)
+private val DarkColors = darkColorScheme(
+    primary = BrandBlueDark,
+    secondary = ColorTokens.SecondaryDark
+)
+
+@Composable
+fun ArgosFilesTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val dark = isSystemInDarkTheme()
+    val colors = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dark -> dynamicDarkColorScheme(context)
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicLightColorScheme(context)
+        dark -> DarkColors
+        else -> LightColors
+    }
+    MaterialTheme(colorScheme = colors, content = content)
+}
+
+private object ColorTokens {
+    val Secondary = Color(0xFF52627A)
+    val Surface = Color(0xFFFFFBFE)
+    val Background = Color(0xFFF7F8FC)
+    val SecondaryDark = Color(0xFFB9C7E2)
+}

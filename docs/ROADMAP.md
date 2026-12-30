@@ -1,0 +1,34 @@
+# Argos Files — Roadmap
+
+## Foundation
+- [x] Create dedicated development branch.
+- [x] Set Apache License 2.0.
+- [x] Establish Android/Kotlin/Compose project.
+- [x] Set application ID to `com.argos.files`.
+- [x] Add Material 3 dynamic light/dark theme.
+- [x] Add initial SAF folder picker and folder listing.
+- [x] Make every workflow manual.
+- [x] Isolate Debug APK generation and SHA-256 output.
+
+## Core file management
+- [ ] File and folder details, sorting and filtering.
+- [ ] Open/share files using safe content URI handling.
+- [ ] Copy, move, rename and delete with confirmations.
+- [ ] Multi-select and batch operations.
+- [ ] Progress, cancellation, error and conflict handling.
+- [ ] Search and recent locations.
+- [ ] Bookmarks, history and multi-tab navigation.
+
+## Advanced capabilities
+- [ ] Archive listing, creation and extraction.
+- [ ] Text, image, PDF and APK information viewers.
+- [ ] Storage usage overview.
+- [ ] Optional network storage providers after license/security review.
+- [ ] Optional root integration only after a dedicated threat model.
+
+## Validation and delivery
+- [ ] Complete unit, UI and integration tests.
+- [ ] Security and dependency/license audit.
+- [ ] Accessibility and localization review.
+- [ ] Verify Debug APK workflow on GitHub Actions.
+- [ ] Verify APK SHA-256 checksum against downloaded artifact.
