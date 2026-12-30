@@ -270,9 +270,9 @@ fun ArgosApp() {
                     if (skipped > 0) append(" · $skipped skipped")
                     if (failures.isNotEmpty()) {
                         append(" · ${failures.size} failed")
-                        append("\\n")
-                        append(failures.take(8).joinToString("\\n"))
-                        if (failures.size > 8) append("\\n…and ${failures.size - 8} more")
+                        append("\n")
+                        append(failures.take(8).joinToString("\n"))
+                        if (failures.size > 8) append("\n…and ${failures.size - 8} more")
                     }
                 }
             }
