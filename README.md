@@ -15,6 +15,7 @@ A modern Android file manager built independently with Kotlin, Jetpack Compose a
 - Kotlin built into the Android Gradle Plugin; Compose compiler plugin aligned to Kotlin.
 - Material 3 theme with Android dynamic color support and system light/dark mode.
 - Storage Access Framework folder picker with persisted URI permissions.
+- Restore the last opened folder on relaunch when persisted read/write access is still valid.
 - Folder browsing through Android's `DocumentFile` API, with folders listed before files.
 - Open files through Android's document/content URI flow with read-grant handling.
 - SAF-based copy, move, rename and delete operations, including recursive folder copying, cancellation cleanup, byte-level progress and safe conflict handling (replace or keep both).

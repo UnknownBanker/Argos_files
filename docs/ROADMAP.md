@@ -7,6 +7,7 @@
 - [x] Set application ID to `com.argos.files`.
 - [x] Add Material 3 dynamic light/dark theme.
 - [x] Add initial SAF folder picker and folder listing.
+- [x] Restore the last opened folder when persisted SAF access remains valid.
 - [x] Sort folders before files and show folder loading/read-error states.
 - [x] Make every workflow manual.
 - [x] Isolate Debug APK generation and SHA-256 output.

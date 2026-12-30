@@ -50,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -151,6 +152,25 @@ fun ArgosApp() {
 
     fun refreshFolder() {
         currentFolder?.let { showFolder(it, addToStack = false) }
+    }
+
+    LaunchedEffect(Unit) {
+        val preferences = context.getSharedPreferences("argos_files", android.content.Context.MODE_PRIVATE)
+        val savedUri = preferences.getString("last_opened_tree_uri", null)
+        if (savedUri != null) {
+            val treeUri = runCatching { Uri.parse(savedUri) }.getOrNull()
+            val hasPersistedAccess = treeUri != null && context.contentResolver.persistedUriPermissions.any {
+                it.uri == treeUri && it.isReadPermission && it.isWritePermission
+            }
+            val root = if (hasPersistedAccess) {
+                runCatching { DocumentFile.fromTreeUri(context, treeUri!!) }.getOrNull()
+            } else null
+            if (root != null) {
+                showFolder(root)
+            } else {
+                preferences.edit().remove("last_opened_tree_uri").apply()
+            }
+        }
     }
 
     fun shareFile(file: DocumentFile) {
@@ -347,11 +367,24 @@ fun ArgosApp() {
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri: Uri? ->
         if (uri != null) {
-            runCatching {
+            val persisted = runCatching {
                 context.contentResolver.takePersistableUriPermission(
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
+                context.contentResolver.persistedUriPermissions.any {
+                    it.uri == uri && it.isReadPermission && it.isWritePermission
+                }
+            }.getOrDefault(false)
+            if (persisted) {
+                context.getSharedPreferences("argos_files", android.content.Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("last_opened_tree_uri", uri.toString())
+                    .apply()
+            } else {
+                scope.launch {
+                    snackbarHostState.showSnackbar("Folder access will not be restored after the app closes.")
+                }
             }
             DocumentFile.fromTreeUri(context, uri)?.let { root ->
                 folderStack.clear()
