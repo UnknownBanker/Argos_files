@@ -160,7 +160,12 @@ object SafFileOperations {
         }
 
         if (source.isDirectory) {
-            val target = parent.createDirectory(name) ?: run {
+            val target = try {
+                parent.createDirectory(name)
+            } catch (error: Exception) {
+                restoreBackup(backup, originalName, "Unable to create replacement")
+                throw error
+            } ?: run {
                 restoreBackup(backup, originalName)
                 return null
             }
@@ -186,7 +191,12 @@ object SafFileOperations {
             return target
         }
 
-        val target = parent.createFile(source.type ?: "application/octet-stream", name) ?: run {
+        val target = try {
+            parent.createFile(source.type ?: "application/octet-stream", name)
+        } catch (error: Exception) {
+            restoreBackup(backup, originalName, "Unable to create replacement")
+            throw error
+        } ?: run {
             restoreBackup(backup, originalName)
             return null
         }
