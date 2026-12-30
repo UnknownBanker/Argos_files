@@ -15,15 +15,15 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.ref }}
-      - name: Set up JDK 27
+      - name: Set up JDK 25
         uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
-          java-version: "27"
+          java-version: "25"
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4.0.4
         with:
-          packages: 'platform-tools platforms;android-37 build-tools;37.0.0'
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6.5.0
       - name: Export runtime dependency report
