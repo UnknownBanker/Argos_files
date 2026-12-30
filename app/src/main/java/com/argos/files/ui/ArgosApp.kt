@@ -410,127 +410,82 @@ fun ArgosApp() {
     }
 
     if (showConflictDialog) {
-        AlertDialog(
-            onDismissRequest = {
+        FileConflictDialog(
+            conflictNames = conflictNames,
+            onReplace = {
+                val destination = conflictDestination
+                val sources = conflictSources
+                val action = conflictAction
                 showConflictDialog = false
                 conflictDestination = null
                 conflictSources = emptyList()
                 conflictNames = emptyList()
-            },
-            title = { Text("Matching names found") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${conflictNames.size} item(s) already exist in the selected destination.")
-                    conflictNames.take(5).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
-                    if (conflictNames.size > 5) Text("and ${conflictNames.size - 5} more…")
-                    Text("Choose whether to replace existing items, keep both copies, or skip items whose names already exist.")
+                if (destination != null && sources.isNotEmpty()) {
+                    executeTransfer(sources, action, destination, true)
                 }
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    val destination = conflictDestination
-                    val sources = conflictSources
-                    val action = conflictAction
-                    showConflictDialog = false
-                    conflictDestination = null
-                    conflictSources = emptyList()
-                    conflictNames = emptyList()
-                    if (destination != null && sources.isNotEmpty()) {
-                        executeTransfer(sources, action, destination, true)
-                    }
-                }) { Text("Replace") }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        val destination = conflictDestination
-                        val sources = conflictSources
-                        val action = conflictAction
-                        showConflictDialog = false
-                        conflictDestination = null
-                        conflictSources = emptyList()
-                        conflictNames = emptyList()
-                        if (destination != null && sources.isNotEmpty()) {
-                            executeTransfer(sources, action, destination, false)
-                        }
-                    }) { Text("Keep both") }
-                    TextButton(onClick = {
-                        val destination = conflictDestination
-                        val sources = conflictSources
-                        val action = conflictAction
-                        showConflictDialog = false
-                        conflictDestination = null
-                        conflictSources = emptyList()
-                        conflictNames = emptyList()
-                        if (destination != null && sources.isNotEmpty()) {
-                            executeTransfer(sources, action, destination, false, skipExisting = true)
-                        }
-                    }) { Text("Skip existing") }
-                    TextButton(onClick = {
-                        showConflictDialog = false
-                        conflictDestination = null
-                        conflictSources = emptyList()
-                        conflictNames = emptyList()
-                    }) { Text("Cancel") }
+            onKeepBoth = {
+                val destination = conflictDestination
+                val sources = conflictSources
+                val action = conflictAction
+                showConflictDialog = false
+                conflictDestination = null
+                conflictSources = emptyList()
+                conflictNames = emptyList()
+                if (destination != null && sources.isNotEmpty()) {
+                    executeTransfer(sources, action, destination, false)
                 }
+            },
+            onSkipExisting = {
+                val destination = conflictDestination
+                val sources = conflictSources
+                val action = conflictAction
+                showConflictDialog = false
+                conflictDestination = null
+                conflictSources = emptyList()
+                conflictNames = emptyList()
+                if (destination != null && sources.isNotEmpty()) {
+                    executeTransfer(sources, action, destination, false, skipExisting = true)
+                }
+            },
+            onCancel = {
+                showConflictDialog = false
+                conflictDestination = null
+                conflictSources = emptyList()
+                conflictNames = emptyList()
             }
         )
     }
 
     if (showBatchDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { if (!isWorking) showBatchDeleteDialog = false },
-            title = { Text("Delete selected items?") },
-            text = { Text("${selectedUris.size} item will be permanently deleted.") },
-            confirmButton = {
-                TextButton(enabled = !isWorking, onClick = {
-                    val targets = children.filter { it.uri.toString() in selectedUris }
-                    scope.launch {
-                        isWorking = true
-                        val results = withContext(Dispatchers.IO) {
-                            targets.map { item -> runCatching { SafFileOperations.delete(item) }.getOrDefault(false) }
-                        }
-                        isWorking = false
-                        showBatchDeleteDialog = false
-                        val deleted = results.count { it }
-                        val failed = results.size - deleted
-                        selectedUris.clear()
-                        selectionMode = false
-                        snackbarHostState.showSnackbar(
-                            if (failed == 0) "${deleted} item deleted."
-                            else "${deleted} deleted; ${failed} could not be deleted."
-                        )
-                        refreshFolder()
+        FileBatchDeleteDialog(
+            itemCount = selectedUris.size,
+            isWorking = isWorking,
+            onDelete = {
+                val targets = children.filter { it.uri.toString() in selectedUris }
+                scope.launch {
+                    isWorking = true
+                    val results = withContext(Dispatchers.IO) {
+                        targets.map { item -> runCatching { SafFileOperations.delete(item) }.getOrDefault(false) }
                     }
-                }) { Text("Delete") }
+                    isWorking = false
+                    showBatchDeleteDialog = false
+                    val deleted = results.count { it }
+                    val failed = results.size - deleted
+                    selectedUris.clear()
+                    selectionMode = false
+                    snackbarHostState.showSnackbar(
+                        if (failed == 0) "\${deleted} item deleted."
+                        else "\${deleted} deleted; \${failed} could not be deleted."
+                    )
+                    refreshFolder()
+                }
             },
-            dismissButton = {
-                TextButton(enabled = !isWorking, onClick = { showBatchDeleteDialog = false }) { Text("Cancel") }
-            }
+            onCancel = { showBatchDeleteDialog = false }
         )
     }
 
-    if (detailsFile != null) {
-        val file = detailsFile!!
-        val size = if (file.isDirectory) "Folder" else formatFileSize(file.length())
-        val modified = file.lastModified().takeIf { it > 0L }?.let {
-            android.text.format.DateFormat.format("dd MMM yyyy, HH:mm", it).toString()
-        } ?: "Unavailable"
-        AlertDialog(
-            onDismissRequest = { detailsFile = null },
-            title = { Text(file.name ?: "Item details") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Type: ${if (file.isDirectory) "Folder" else file.type ?: "Unknown"}")
-                    Text("Size: $size")
-                    Text("Modified: $modified")
-                    Text("Readable: ${if (file.canRead()) "Yes" else "No"}")
-                    Text("Writable: ${if (file.canWrite()) "Yes" else "No"}")
-                }
-            },
-            confirmButton = { TextButton(onClick = { detailsFile = null }) { Text("Close") } }
-        )
-    }
+    FileDetailsDialog(file = detailsFile, onDismiss = { detailsFile = null })
 
     if (dialogFile != null) {
         val target = dialogFile!!
