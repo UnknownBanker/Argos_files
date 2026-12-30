@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -146,6 +147,35 @@ fun ArgosApp() {
             scope.launch { snackbarHostState.showSnackbar("No app is available to share this file.") }
         } catch (_: SecurityException) {
             scope.launch { snackbarHostState.showSnackbar("Share permission is unavailable for this file.") }
+        }
+    }
+
+    fun shareSelectedFiles() {
+        val selected = children.filter { it.uri.toString() in selectedUris }
+        val files = selected.filterNot { it.isDirectory }
+        if (files.isEmpty()) {
+            scope.launch { snackbarHostState.showSnackbar("Select at least one file to share.") }
+            return
+        }
+        val uris = ArrayList(files.map { it.uri })
+        val clip = ClipData.newUri(context.contentResolver, files.first().name, files.first().uri).apply {
+            files.drop(1).forEach { addItem(ClipData.Item(it.uri)) }
+        }
+        val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = files.map { it.type }.distinct().singleOrNull() ?: "*/*"
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            clipData = clip
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            context.startActivity(Intent.createChooser(intent, "Share selected files"))
+            if (files.size != selected.size) {
+                scope.launch { snackbarHostState.showSnackbar("Folders were excluded from sharing.") }
+            }
+        } catch (_: android.content.ActivityNotFoundException) {
+            scope.launch { snackbarHostState.showSnackbar("No app is available to share these files.") }
+        } catch (_: SecurityException) {
+            scope.launch { snackbarHostState.showSnackbar("Share permission is unavailable for one or more files.") }
         }
     }
 
@@ -396,6 +426,9 @@ fun ArgosApp() {
                 },
                 actions = {
                     if (currentFolder != null && selectionMode && selectedUris.isNotEmpty()) {
+                        IconButton(onClick = { shareSelectedFiles() }, enabled = !isWorking) {
+                            Icon(Icons.Default.Share, contentDescription = "Share selected files")
+                        }
                         IconButton(onClick = { startBatchTransfer("Copy") }, enabled = !isWorking) {
                             Icon(Icons.Default.Folder, contentDescription = "Copy selected items")
                         }
