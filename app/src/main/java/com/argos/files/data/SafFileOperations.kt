@@ -28,7 +28,8 @@ object SafFileOperations {
         source: DocumentFile,
         destination: DocumentFile,
         onProgress: (copiedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
-        replaceExisting: Boolean = false
+        replaceExisting: Boolean = false,
+        skipExisting: Boolean = false
     ): DocumentFile {
         require(destination.isDirectory && destination.canWrite()) { "The selected destination is not writable." }
         require(!replaceExisting || source.parentFile?.uri != destination.uri) {
@@ -41,7 +42,7 @@ object SafFileOperations {
         var copiedBytes = 0L
         var lastReportedBytes = 0L
         onProgress(0L, totalBytes)
-        val result = copyEntry(resolver, source, destination, replaceExisting) { delta ->
+        val result = copyEntry(resolver, source, destination, replaceExisting, skipExisting) { delta ->
             copiedBytes = (copiedBytes + delta).coerceAtMost(totalBytes)
             if (copiedBytes - lastReportedBytes >= 256 * 1024L) {
                 lastReportedBytes = copiedBytes
@@ -57,14 +58,15 @@ object SafFileOperations {
         source: DocumentFile,
         destination: DocumentFile,
         onProgress: (copiedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
-        replaceExisting: Boolean = false
+        replaceExisting: Boolean = false,
+        skipExisting: Boolean = false
     ): DocumentFile {
         require(!source.isDirectory || !isSameOrDescendant(source, destination)) {
             "A folder cannot be moved into itself."
         }
         if (source.parentFile?.uri == destination.uri) return source
 
-        val copied = copy(resolver, source, destination, onProgress, replaceExisting)
+        val copied = copy(resolver, source, destination, onProgress, replaceExisting, skipExisting)
         currentCoroutineContext().ensureActive()
         if (!source.delete()) error("The copy succeeded, but the original item could not be deleted. Check both copies.")
         return copied
@@ -107,11 +109,13 @@ object SafFileOperations {
         source: DocumentFile,
         parent: DocumentFile,
         replaceExisting: Boolean,
+        skipExisting: Boolean,
         onBytesCopied: (Long) -> Unit
     ): DocumentFile? {
         currentCoroutineContext().ensureActive()
         val originalName = source.name ?: "New item"
         val collision = parent.listFiles().firstOrNull { it.name.equals(originalName, ignoreCase = true) }
+        if (collision != null && skipExisting) return collision
         val backup = if (collision != null && replaceExisting) {
             stageExistingItem(parent, collision, originalName)
         } else null
@@ -129,7 +133,7 @@ object SafFileOperations {
             try {
                 for (child in source.listFiles()) {
                     currentCoroutineContext().ensureActive()
-                    if (copyEntry(resolver, child, target, replaceExisting, onBytesCopied) == null) {
+                    if (copyEntry(resolver, child, target, replaceExisting, skipExisting, onBytesCopied) == null) {
                         error("Unable to copy item: ${child.name.orEmpty()}")
                     }
                 }
