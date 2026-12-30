@@ -30,6 +30,9 @@
 - [x] Search/filter within the currently open folder by name and MIME type.
 - [x] Sort folders and files by name, modified date, size or type, in ascending or descending order.
 - [x] Switch between adaptive grid and compact list file views.
+- [x] Extract reusable grid/list item UI into dedicated UI components.
+- [x] Centralize file/folder context actions in one reusable component.
+- [x] Move folder listing, navigation stack and loading/error state into a ViewModel and repository.
 - [ ] Search across folders and recent locations.
 - [ ] Bookmarks, history and multi-tab navigation.
 

@@ -3,7 +3,9 @@ package com.argos.files.ui
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +38,7 @@ internal class FileBrowserViewModel(
     private val repository: FileBrowserRepository = FileBrowserRepository()
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(FileBrowserUiState())
+    private var loadJob: Job? = null
     val uiState: StateFlow<FileBrowserUiState> = _uiState.asStateFlow()
 
     fun openFolder(folder: DocumentFile, resetStack: Boolean = false) {
@@ -75,27 +78,29 @@ internal class FileBrowserViewModel(
     }
 
     private fun loadFolder(folder: DocumentFile, nextStack: List<DocumentFile>) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            runCatching { repository.listChildren(folder) }
-                .onSuccess { files ->
-                    _uiState.update {
-                        it.copy(
-                            folderStack = nextStack,
-                            children = files,
-                            isLoading = false,
-                            errorMessage = null
-                        )
-                    }
+            try {
+                val files = repository.listChildren(folder)
+                _uiState.update {
+                    it.copy(
+                        folderStack = nextStack,
+                        children = files,
+                        isLoading = false,
+                        errorMessage = null
+                    )
                 }
-                .onFailure {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            errorMessage = "Unable to read files in this folder."
-                        )
-                    }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = "Unable to read files in this folder."
+                    )
                 }
+            }
         }
     }
 }
