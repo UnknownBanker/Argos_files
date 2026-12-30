@@ -61,7 +61,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import com.argos.files.data.SafFileOperations
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -76,6 +80,8 @@ fun ArgosApp() {
     val children = remember { mutableStateListOf<DocumentFile>() }
     var isLoading by remember { mutableStateOf(false) }
     var isWorking by remember { mutableStateOf(false) }
+    var transferJob by remember { mutableStateOf<Job?>(null) }
+    var transferProgress by remember { mutableStateOf("") }
     var menuFile by remember { mutableStateOf<DocumentFile?>(null) }
     var dialogFile by remember { mutableStateOf<DocumentFile?>(null) }
     var dialogAction by remember { mutableStateOf("") }
@@ -175,23 +181,29 @@ fun ArgosApp() {
             if (destination != null) {
                 scope.launch {
                     isWorking = true
-                    val result = withContext(Dispatchers.IO) {
-                        runCatching {
-                            val failures = mutableListOf<String>()
-                            var completed = 0
-                            sources.forEach { source ->
-                                runCatching {
+                    transferJob = currentCoroutineContext()[Job]
+                    val result = runCatching {
+                        val failures = mutableListOf<String>()
+                        var completed = 0
+                        sources.forEachIndexed { index, source ->
+                            currentCoroutineContext().ensureActive()
+                            transferProgress = "${index + 1}/${sources.size} · ${source.name ?: "आयटम"}"
+                            try {
+                                withContext(Dispatchers.IO) {
                                     if (action == "कॉपी") SafFileOperations.copy(context.contentResolver, source, destination)
                                     else SafFileOperations.move(context.contentResolver, source, destination)
-                                }.onSuccess {
-                                    completed++
-                                }.onFailure { error ->
-                                    failures += (source.name ?: "आयटम") + ": " + (error.message ?: "अयशस्वी")
                                 }
+                                completed++
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                failures += (source.name ?: "आयटम") + ": " + (error.message ?: "अयशस्वी")
                             }
-                            if (failures.isNotEmpty()) error("$completed/${sources.size} पूर्ण. अयशस्वी: " + failures.joinToString("\n"))
                         }
+                        if (failures.isNotEmpty()) error("$completed/${sources.size} पूर्ण. अयशस्वी: " + failures.joinToString("\n"))
                     }
+                    transferJob = null
+                    transferProgress = ""
                     isWorking = false
                     result.onSuccess {
                         snackbarHostState.showSnackbar(if (sources.size == 1) {
@@ -199,7 +211,7 @@ fun ArgosApp() {
                         } else "${sources.size} आयटम ${if (action == "कॉपी") "कॉपी" else "हलवले"}.")
                         refreshFolder()
                     }.onFailure {
-                        snackbarHostState.showSnackbar(it.message ?: "ही क्रिया पूर्ण करता आली नाही.")
+                        snackbarHostState.showSnackbar(if (it is CancellationException) "ऑपरेशन रद्द केले." else it.message ?: "ही क्रिया पूर्ण करता आली नाही.")
                         refreshFolder()
                     }
                 }
@@ -465,7 +477,11 @@ fun ArgosApp() {
             if (isWorking) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     CircularProgressIndicator()
-                    Text("फाइल ऑपरेशन सुरू आहे…")
+                    Column(Modifier.weight(1f)) {
+                        Text("फाइल ऑपरेशन सुरू आहे…")
+                        if (transferProgress.isNotBlank()) Text(transferProgress, style = MaterialTheme.typography.labelSmall)
+                    }
+                    TextButton(onClick = { transferJob?.cancel() }) { Text("रद्द करा") }
                 }
             }
             if (currentFolder == null) {

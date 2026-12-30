@@ -3,6 +3,8 @@ package com.argos.files.data
 import android.content.ContentResolver
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * SAF-only file operations. These methods must run on an IO dispatcher.
@@ -24,7 +26,7 @@ object SafFileOperations {
 
     fun delete(source: DocumentFile): Boolean = source.delete()
 
-    fun copy(resolver: ContentResolver, source: DocumentFile, destination: DocumentFile): DocumentFile {
+    suspend fun copy(resolver: ContentResolver, source: DocumentFile, destination: DocumentFile): DocumentFile {
         require(destination.isDirectory && destination.canWrite()) { "निवडलेल्या ठिकाणी लिहिता येत नाही." }
         require(!source.isDirectory || !isSameOrDescendant(source, destination)) {
             "फोल्डर स्वतःच्या आत कॉपी करता येत नाही."
@@ -33,7 +35,7 @@ object SafFileOperations {
             ?: error("कॉपी करता आली नाही: ${source.name.orEmpty()}")
     }
 
-    fun move(resolver: ContentResolver, source: DocumentFile, destination: DocumentFile): DocumentFile {
+    suspend fun move(resolver: ContentResolver, source: DocumentFile, destination: DocumentFile): DocumentFile {
         require(!source.isDirectory || !isSameOrDescendant(source, destination)) {
             "फोल्डर स्वतःच्या आत हलवता येत नाही."
         }
@@ -65,7 +67,8 @@ object SafFileOperations {
         }.getOrDefault(false)
     }
 
-    private fun copyEntry(resolver: ContentResolver, source: DocumentFile, parent: DocumentFile): DocumentFile? {
+    private suspend fun copyEntry(resolver: ContentResolver, source: DocumentFile, parent: DocumentFile): DocumentFile? {
+        currentCoroutineContext().ensureActive()
         val name = uniqueName(parent, source.name ?: "नवीन आयटम", source.isDirectory)
         if (source.isDirectory) {
             val target = parent.createDirectory(name) ?: return null
@@ -74,6 +77,7 @@ object SafFileOperations {
                 return null
             }
             for (child in entries) {
+                currentCoroutineContext().ensureActive()
                 if (copyEntry(resolver, child, target) == null) {
                     deleteTree(target)
                     return null
@@ -84,8 +88,15 @@ object SafFileOperations {
         val target = parent.createFile(source.type ?: "application/octet-stream", name) ?: return null
         val copied = runCatching {
             resolver.openInputStream(source.uri)?.use { input ->
-                resolver.openOutputStream(target.uri, "w")?.use { output -> input.copyTo(output) }
-                    ?: error("गंतव्य उघडता आले नाही.")
+                resolver.openOutputStream(target.uri, "w")?.use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                    }
+                } ?: error("गंतव्य उघडता आले नाही.")
             } ?: error("स्रोत उघडता आला नाही.")
         }.isSuccess
         if (!copied) {
