@@ -77,6 +77,7 @@ fun ArgosApp() {
     var renameValue by remember { mutableStateOf("") }
     var transferFile by remember { mutableStateOf<DocumentFile?>(null) }
     var transferAction by remember { mutableStateOf("") }
+    var detailsFile by remember { mutableStateOf<DocumentFile?>(null) }
 
     fun showFolder(folder: DocumentFile, addToStack: Boolean = true) {
         scope.launch {
@@ -180,6 +181,28 @@ fun ArgosApp() {
                 showFolder(root)
             }
         }
+    }
+
+    if (detailsFile != null) {
+        val file = detailsFile!!
+        val size = if (file.isDirectory) "फोल्डर" else formatFileSize(file.length())
+        val modified = file.lastModified().takeIf { it > 0L }?.let {
+            android.text.format.DateFormat.format("dd MMM yyyy, HH:mm", it).toString()
+        } ?: "उपलब्ध नाही"
+        AlertDialog(
+            onDismissRequest = { detailsFile = null },
+            title = { Text(file.name ?: "आयटमची माहिती") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("प्रकार: ${if (file.isDirectory) "फोल्डर" else file.type ?: "अज्ञात"}")
+                    Text("आकार: $size")
+                    Text("बदलण्याची तारीख: $modified")
+                    Text("वाचता येईल: ${if (file.canRead()) "होय" else "नाही"}")
+                    Text("बदलता येईल: ${if (file.canWrite()) "होय" else "नाही"}")
+                }
+            },
+            confirmButton = { TextButton(onClick = { detailsFile = null }) { Text("बंद करा") } }
+        )
     }
 
     if (dialogFile != null) {
@@ -375,6 +398,10 @@ fun ArgosApp() {
                                     expanded = menuFile?.uri == file.uri,
                                     onDismissRequest = { menuFile = null }
                                 ) {
+                                    DropdownMenuItem(text = { Text("माहिती") }, onClick = {
+                                        menuFile = null
+                                        detailsFile = file
+                                    })
                                     DropdownMenuItem(text = { Text("नाव बदला") }, onClick = {
                                         menuFile = null
                                         dialogFile = file
@@ -402,4 +429,17 @@ fun ArgosApp() {
             }
         }
     }
+}
+
+private fun formatFileSize(bytes: Long): String {
+    if (bytes < 0L) return "उपलब्ध नाही"
+    if (bytes < 1024L) return "$bytes B"
+    val units = listOf("KB", "MB", "GB", "TB")
+    var value = bytes.toDouble()
+    var unit = -1
+    do {
+        value /= 1024.0
+        unit++
+    } while (value >= 1024.0 && unit < units.lastIndex)
+    return String.format(java.util.Locale.getDefault(), "%.1f %s", value, units[unit])
 }

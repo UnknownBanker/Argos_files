@@ -1,6 +1,7 @@
 package com.argos.files.data
 
 import android.content.ContentResolver
+import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 
 /**
@@ -10,57 +11,62 @@ object SafFileOperations {
 
     fun rename(source: DocumentFile, requestedName: String): Boolean {
         val name = requestedName.trim()
-        require(name.isNotEmpty()) { "नाव रिकामे असू शकत नाही." }
-        require('/' !in name && '\\' !in name) { "नावात path separator वापरता येत नाही." }
+        require(name.isNotEmpty() && name != "." && name != "..") { "वैध नाव द्या." }
+        require('/' !in name && '\\' !in name && name.none { it.isISOControl() }) {
+            "नावात अवैध अक्षरे वापरता येत नाहीत."
+        }
         val siblings = source.parentFile?.listFiles().orEmpty()
-        require(siblings.none {
-            it.uri != source.uri && it.name.equals(name, ignoreCase = true)
-        }) { "या नावाची फाइल किंवा फोल्डर आधीपासून आहे." }
+        require(siblings.none { it.uri != source.uri && it.name.equals(name, ignoreCase = true) }) {
+            "या नावाची फाइल किंवा फोल्डर आधीपासून आहे."
+        }
         return source.renameTo(name)
     }
 
     fun delete(source: DocumentFile): Boolean = source.delete()
 
-    fun copy(
-        resolver: ContentResolver,
-        source: DocumentFile,
-        destination: DocumentFile
-    ): DocumentFile {
-        require(destination.isDirectory && destination.canWrite()) {
-            "निवडलेल्या ठिकाणी लिहिता येत नाही."
-        }
-        require(destination.uri != source.uri) { "स्रोत आणि गंतव्य एकच आहेत." }
-        if (source.isDirectory) {
-            require(!destination.uri.toString().startsWith(source.uri.toString())) {
-                "फोल्डर स्वतःच्या आत कॉपी करता येत नाही."
-            }
+    fun copy(resolver: ContentResolver, source: DocumentFile, destination: DocumentFile): DocumentFile {
+        require(destination.isDirectory && destination.canWrite()) { "निवडलेल्या ठिकाणी लिहिता येत नाही." }
+        require(!source.isDirectory || !isSameOrDescendant(source, destination)) {
+            "फोल्डर स्वतःच्या आत कॉपी करता येत नाही."
         }
         return copyEntry(resolver, source, destination)
             ?: error("कॉपी करता आली नाही: ${source.name.orEmpty()}")
     }
 
-    fun move(
-        resolver: ContentResolver,
-        source: DocumentFile,
-        destination: DocumentFile
-    ): DocumentFile {
-        require(destination.uri != source.uri) { "स्रोत आणि गंतव्य एकच आहेत." }
-        val copied = copy(resolver, source, destination)
-        if (!source.delete()) {
-            error("कॉपी झाली; पण मूळ आयटम हटवता आला नाही. दोन्ही प्रती तपासा.")
+    fun move(resolver: ContentResolver, source: DocumentFile, destination: DocumentFile): DocumentFile {
+        require(!source.isDirectory || !isSameOrDescendant(source, destination)) {
+            "फोल्डर स्वतःच्या आत हलवता येत नाही."
         }
+        val copied = copy(resolver, source, destination)
+        if (!source.delete()) error("कॉपी झाली; पण मूळ आयटम हटवता आला नाही. दोन्ही प्रती तपासा.")
         return copied
     }
 
-    private fun copyEntry(
-        resolver: ContentResolver,
-        source: DocumentFile,
-        parent: DocumentFile
-    ): DocumentFile? {
+    private fun isSameOrDescendant(source: DocumentFile, destination: DocumentFile): Boolean {
+        if (source.uri == destination.uri) return true
+        return runCatching {
+            fun id(uri: android.net.Uri): String {
+                return if (uri.pathSegments.contains("document")) {
+                    DocumentsContract.getDocumentId(uri)
+                } else {
+                    DocumentsContract.getTreeDocumentId(uri)
+                }
+            }
+            val sourceId = id(source.uri)
+            val destinationId = id(destination.uri)
+            destinationId == sourceId || destinationId.startsWith("$sourceId/")
+        }.getOrDefault(false)
+    }
+
+    private fun copyEntry(resolver: ContentResolver, source: DocumentFile, parent: DocumentFile): DocumentFile? {
         val name = uniqueName(parent, source.name ?: "नवीन आयटम", source.isDirectory)
         if (source.isDirectory) {
             val target = parent.createDirectory(name) ?: return null
-            source.listFiles().forEach { child ->
+            val entries = runCatching { source.listFiles().toList() }.getOrElse {
+                deleteTree(target)
+                return null
+            }
+            for (child in entries) {
                 if (copyEntry(resolver, child, target) == null) {
                     deleteTree(target)
                     return null
@@ -68,13 +74,12 @@ object SafFileOperations {
             }
             return target
         }
-
-        val target = parent.createFile(source.type ?: "application/octet-stream", name)
-            ?: return null
+        val target = parent.createFile(source.type ?: "application/octet-stream", name) ?: return null
         val copied = runCatching {
-            val input = resolver.openInputStream(source.uri) ?: error("स्रोत उघडता आला नाही.")
-            val output = resolver.openOutputStream(target.uri, "w") ?: error("गंतव्य उघडता आले नाही.")
-            input.use { inputStream -> output.use { outputStream -> inputStream.copyTo(outputStream) } }
+            resolver.openInputStream(source.uri)?.use { input ->
+                resolver.openOutputStream(target.uri, "w")?.use { output -> input.copyTo(output) }
+                    ?: error("गंतव्य उघडता आले नाही.")
+            } ?: error("स्रोत उघडता आला नाही.")
         }.isSuccess
         if (!copied) {
             target.delete()
@@ -84,15 +89,13 @@ object SafFileOperations {
     }
 
     private fun deleteTree(document: DocumentFile) {
-        if (document.isDirectory) {
-            document.listFiles().forEach { child -> deleteTree(child) }
-        }
+        if (document.isDirectory) runCatching { document.listFiles().forEach { deleteTree(it) } }
         document.delete()
     }
 
     private fun uniqueName(parent: DocumentFile, original: String, directory: Boolean): String {
         val existing = parent.listFiles().mapNotNull { it.name }.toSet()
-        if (original !in existing) return original
+        if (existing.none { it.equals(original, ignoreCase = true) }) return original
         val dot = original.lastIndexOf('.')
         val hasExtension = !directory && dot > 0
         val base = if (hasExtension) original.substring(0, dot) else original
@@ -100,7 +103,7 @@ object SafFileOperations {
         var index = 1
         while (true) {
             val candidate = "$base (कॉपी $index)$extension"
-            if (candidate !in existing) return candidate
+            if (existing.none { it.equals(candidate, ignoreCase = true) }) return candidate
             index++
         }
     }

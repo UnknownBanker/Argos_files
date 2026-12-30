@@ -35,3 +35,8 @@
 - [ ] Accessibility and localization review.
 - [ ] Verify Debug APK workflow on GitHub Actions.
 - [ ] Verify APK SHA-256 checksum against downloaded artifact.
+
+
+## अलीकडील सुधारणा
+- फाइल/फोल्डर माहिती: MIME प्रकार, आकार, शेवटची बदलण्याची वेळ आणि वाचन/लेखन परवानगी.
+- SAF कॉपी/हलवा: Document ID आधारित फोल्डर-वंश तपासणी आणि स्ट्रीम सुरक्षितपणे बंद करण्याची सुधारणा.
