@@ -1,6 +1,7 @@
 package com.argos.files.ui
 
 import android.content.Intent
+import android.content.ClipData
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -103,6 +104,23 @@ fun ArgosApp() {
 
     fun refreshFolder() {
         currentFolder?.let { showFolder(it, addToStack = false) }
+    }
+
+    fun shareFile(file: DocumentFile) {
+        if (file.isDirectory) return
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = file.type ?: "*/*"
+            putExtra(Intent.EXTRA_STREAM, file.uri)
+            clipData = ClipData.newUri(context.contentResolver, file.name, file.uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            context.startActivity(Intent.createChooser(intent, "फाइल शेअर करा"))
+        } catch (_: android.content.ActivityNotFoundException) {
+            scope.launch { snackbarHostState.showSnackbar("शेअर करण्यासाठी ॲप उपलब्ध नाही.") }
+        } catch (_: SecurityException) {
+            scope.launch { snackbarHostState.showSnackbar("या फाइलसाठी शेअर परवानगी उपलब्ध नाही.") }
+        }
     }
 
     fun openFile(file: DocumentFile) {
@@ -402,6 +420,12 @@ fun ArgosApp() {
                                         menuFile = null
                                         detailsFile = file
                                     })
+                                    if (!file.isDirectory) {
+                                        DropdownMenuItem(text = { Text("शेअर करा") }, onClick = {
+                                            menuFile = null
+                                            shareFile(file)
+                                        })
+                                    }
                                     DropdownMenuItem(text = { Text("नाव बदला") }, onClick = {
                                         menuFile = null
                                         dialogFile = file

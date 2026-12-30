@@ -12,9 +12,9 @@
 - [x] Isolate Debug APK generation and SHA-256 output.
 
 ## Core file management
-- [ ] File and folder details, sorting and filtering.
+- [x] Basic file and folder details (MIME type, size, modified time and access flags); advanced sorting/filtering remains.
 - [x] Open files using safe content URI handling and read grants.
-- [ ] Share files using Android Sharesheet.
+- [x] Share files using Android Sharesheet with content URI read grants.
 - [x] Copy, move, rename and delete with confirmation for deletion.
 - [x] SAF stream-based recursive copy and move with destination conflict-safe naming.
 - [ ] Multi-select and batch operations.
