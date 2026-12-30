@@ -26,7 +26,8 @@
 - [x] Byte-level transfer progress with an indeterminate fallback for providers that do not report file sizes.
 - [x] Automatic collision-safe copy naming that preserves the original item.
 - [x] User-selectable conflict actions to replace existing items safely or keep both.
-- [x] Skip existing conflicting items recursively during folder copy/move.\n- [ ] Richer per-item error UI.
+- [x] Skip existing conflicting items recursively during folder copy.
+- [ ] Richer per-item error UI.
 - [x] Search/filter within the currently open folder by name and MIME type.
 - [x] Sort folders and files by name, modified date, size or type, in ascending or descending order.
 - [x] Switch between adaptive grid and compact list file views.
@@ -35,7 +36,8 @@
 - [x] Move folder listing, navigation stack and loading/error state into a ViewModel and repository.
 - [x] Extract file details, conflict and batch-delete dialogs into reusable UI components.
 - [ ] Search across folders and recent locations.
-- [x] Persistent folder bookmarks and a recent-folder list, resolved through the persisted SAF tree grant.\n- [ ] Multi-tab navigation.
+- [x] Persistent folder bookmarks and a recent-folder list, resolved through the persisted SAF tree grant.
+- [ ] Multi-tab navigation.
 
 ## Advanced capabilities
 - [ ] Archive listing, creation and extraction.
