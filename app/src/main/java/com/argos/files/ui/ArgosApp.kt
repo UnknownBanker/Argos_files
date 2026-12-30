@@ -275,7 +275,7 @@ fun ArgosApp() {
                         selectionMode = false
                         snackbarHostState.showSnackbar(
                             if (failed == 0) "${deleted} item deleted."
-                            else "${deleted} हटवले; ${failed} could not be deleted."
+                            else "${deleted} deleted; ${failed} could not be deleted."
                         )
                         refreshFolder()
                     }
@@ -346,7 +346,7 @@ fun ArgosApp() {
             "delete" -> AlertDialog(
                 onDismissRequest = { dialogFile = null },
                 title = { Text("Delete item?") },
-                text = { Text("${target.name ?: "Selected item"} कायमचा हटवला जाईल.") },
+                text = { Text("${target.name ?: "Selected item"} will be permanently deleted.") },
                 confirmButton = {
                     TextButton(enabled = !isWorking, onClick = {
                         scope.launch {
