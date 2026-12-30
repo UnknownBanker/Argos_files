@@ -106,6 +106,11 @@ fun ArgosApp() {
     var transferFile by remember { mutableStateOf<DocumentFile?>(null) }
     var transferFiles by remember { mutableStateOf<List<DocumentFile>>(emptyList()) }
     var transferAction by remember { mutableStateOf("") }
+    var showConflictDialog by remember { mutableStateOf(false) }
+    var conflictDestination by remember { mutableStateOf<DocumentFile?>(null) }
+    var conflictSources by remember { mutableStateOf<List<DocumentFile>>(emptyList()) }
+    var conflictAction by remember { mutableStateOf("") }
+    var conflictNames by remember { mutableStateOf<List<String>>(emptyList()) }
     var detailsFile by remember { mutableStateOf<DocumentFile?>(null) }
     var selectionMode by remember { mutableStateOf(false) }
     var showBatchDeleteDialog by remember { mutableStateOf(false) }
@@ -208,6 +213,70 @@ fun ArgosApp() {
         }
     }
 
+    fun executeTransfer(
+        sources: List<DocumentFile>,
+        action: String,
+        destination: DocumentFile,
+        replaceExisting: Boolean
+    ) {
+        scope.launch {
+            isWorking = true
+            transferJob = currentCoroutineContext()[Job]
+            transferProgressFraction = 0f
+            transferIndeterminate = true
+            val result = runCatching {
+                val failures = mutableListOf<String>()
+                var completed = 0
+                sources.forEachIndexed { index, source ->
+                    currentCoroutineContext().ensureActive()
+                    transferProgress = "${index + 1}/${sources.size} · ${source.name ?: "item"} · Preparing"
+                    try {
+                        withContext(Dispatchers.IO) {
+                            val onProgress: (Long, Long) -> Unit = { copied, total ->
+                                scope.launch {
+                                    if (isWorking) {
+                                        transferProgress = "${index + 1}/${sources.size} · ${source.name ?: "item"} · ${formatBytes(copied)} / ${formatBytes(total)}"
+                                        transferIndeterminate = total <= 0L
+                                        transferProgressFraction = if (total > 0L) {
+                                            (copied.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
+                                        } else 0f
+                                    }
+                                }
+                            }
+                            if (action == "Copy") {
+                                SafFileOperations.copy(context.contentResolver, source, destination, onProgress, replaceExisting)
+                            } else {
+                                SafFileOperations.move(context.contentResolver, source, destination, onProgress, replaceExisting)
+                            }
+                        }
+                        completed++
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        failures += (source.name ?: "item") + ": " + (error.message ?: "failed")
+                    }
+                }
+                if (failures.isNotEmpty()) error("$completed/${sources.size} completed. Failed: " + failures.joinToString("\n"))
+            }
+            withContext(NonCancellable) {
+                transferJob = null
+                transferProgress = ""
+                transferProgressFraction = 0f
+                transferIndeterminate = true
+                isWorking = false
+                result.onSuccess {
+                    snackbarHostState.showSnackbar(if (sources.size == 1) {
+                        if (action == "Copy") "Copy completed." else "Move completed."
+                    } else "${sources.size} items processed.")
+                    refreshFolder()
+                }.onFailure {
+                    snackbarHostState.showSnackbar(if (it is CancellationException) "Operation cancelled." else it.message ?: "Unable to complete this operation.")
+                    refreshFolder()
+                }
+            }
+        }
+    }
+
     val destinationPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri: Uri? ->
@@ -226,56 +295,18 @@ fun ArgosApp() {
             val destination = DocumentFile.fromTreeUri(context, uri)
             if (destination != null) {
                 scope.launch {
-                    isWorking = true
-                    transferJob = currentCoroutineContext()[Job]
-                    transferProgressFraction = 0f
-                    transferIndeterminate = true
-                    val result = runCatching {
-                        val failures = mutableListOf<String>()
-                        var completed = 0
-                        sources.forEachIndexed { index, source ->
-                            currentCoroutineContext().ensureActive()
-                            transferProgress = "${index + 1}/${sources.size} · ${source.name ?: "item"} · Preparing"
-                            try {
-                                withContext(Dispatchers.IO) {
-                                    val onProgress: (Long, Long) -> Unit = { copied, total ->
-                                        scope.launch {
-                                            if (isWorking) {
-                                                transferProgress = "${index + 1}/${sources.size} · ${source.name ?: "item"} · ${formatBytes(copied)} / ${formatBytes(total)}"
-                                                transferIndeterminate = total <= 0L
-                                                transferProgressFraction = if (total > 0L) {
-                                                    (copied.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
-                                                } else 0f
-                                            }
-                                        }
-                                    }
-                                    if (action == "Copy") SafFileOperations.copy(context.contentResolver, source, destination, onProgress)
-                                    else SafFileOperations.move(context.contentResolver, source, destination, onProgress)
-                                }
-                                completed++
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (error: Exception) {
-                                failures += (source.name ?: "item") + ": " + (error.message ?: "failed")
-                            }
-                        }
-                        if (failures.isNotEmpty()) error("$completed/${sources.size} completed. Failed: " + failures.joinToString("\n"))
+                    val conflicts = withContext(Dispatchers.IO) {
+                        val names = destination.listFiles().mapNotNull { it.name }.toSet()
+                        sources.filter { source -> source.name?.let { name -> names.any { it.equals(name, true) } } == true }
                     }
-                    withContext(NonCancellable) {
-                        transferJob = null
-                        transferProgress = ""
-                        transferProgressFraction = 0f
-                        transferIndeterminate = true
-                        isWorking = false
-                        result.onSuccess {
-                            snackbarHostState.showSnackbar(if (sources.size == 1) {
-                                if (action == "Copy") "Copy completed." else "Move completed."
-                            } else "${sources.size} item ${if (action == "Copy") "Copy" else "moved"}.")
-                            refreshFolder()
-                        }.onFailure {
-                            snackbarHostState.showSnackbar(if (it is CancellationException) "Operation cancelled." else it.message ?: "Unable to complete this operation.")
-                            refreshFolder()
-                        }
+                    if (conflicts.isEmpty()) {
+                        executeTransfer(sources, action, destination, false)
+                    } else {
+                        conflictSources = sources
+                        conflictAction = action
+                        conflictDestination = destination
+                        conflictNames = conflicts.map { it.name ?: "item" }
+                        showConflictDialog = true
                     }
                 }
             }
@@ -312,6 +343,62 @@ fun ArgosApp() {
                 showFolder(root)
             }
         }
+    }
+
+    if (showConflictDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showConflictDialog = false
+                conflictDestination = null
+                conflictSources = emptyList()
+                conflictNames = emptyList()
+            },
+            title = { Text("Matching names found") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${conflictNames.size} item(s) already exist in the selected destination.")
+                    conflictNames.take(5).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                    if (conflictNames.size > 5) Text("and ${conflictNames.size - 5} more…")
+                    Text("Choose whether to replace existing items or keep both copies.")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val destination = conflictDestination
+                    val sources = conflictSources
+                    val action = conflictAction
+                    showConflictDialog = false
+                    conflictDestination = null
+                    conflictSources = emptyList()
+                    conflictNames = emptyList()
+                    if (destination != null && sources.isNotEmpty()) {
+                        executeTransfer(sources, action, destination, true)
+                    }
+                }) { Text("Replace") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        val destination = conflictDestination
+                        val sources = conflictSources
+                        val action = conflictAction
+                        showConflictDialog = false
+                        conflictDestination = null
+                        conflictSources = emptyList()
+                        conflictNames = emptyList()
+                        if (destination != null && sources.isNotEmpty()) {
+                            executeTransfer(sources, action, destination, false)
+                        }
+                    }) { Text("Keep both") }
+                    TextButton(onClick = {
+                        showConflictDialog = false
+                        conflictDestination = null
+                        conflictSources = emptyList()
+                        conflictNames = emptyList()
+                    }) { Text("Cancel") }
+                }
+            }
+        )
     }
 
     if (showBatchDeleteDialog) {

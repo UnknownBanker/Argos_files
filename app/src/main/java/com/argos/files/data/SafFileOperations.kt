@@ -27,9 +27,13 @@ object SafFileOperations {
         resolver: ContentResolver,
         source: DocumentFile,
         destination: DocumentFile,
-        onProgress: (copiedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
+        onProgress: (copiedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
+        replaceExisting: Boolean = false
     ): DocumentFile {
         require(destination.isDirectory && destination.canWrite()) { "The selected destination is not writable." }
+        require(!replaceExisting || source.parentFile?.uri != destination.uri) {
+            "An item cannot replace itself in its current folder."
+        }
         require(!source.isDirectory || !isSameOrDescendant(source, destination)) {
             "A folder cannot be copied into itself."
         }
@@ -37,7 +41,7 @@ object SafFileOperations {
         var copiedBytes = 0L
         var lastReportedBytes = 0L
         onProgress(0L, totalBytes)
-        val result = copyEntry(resolver, source, destination) { delta ->
+        val result = copyEntry(resolver, source, destination, replaceExisting) { delta ->
             copiedBytes = (copiedBytes + delta).coerceAtMost(totalBytes)
             if (copiedBytes - lastReportedBytes >= 256 * 1024L) {
                 lastReportedBytes = copiedBytes
@@ -52,7 +56,8 @@ object SafFileOperations {
         resolver: ContentResolver,
         source: DocumentFile,
         destination: DocumentFile,
-        onProgress: (copiedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
+        onProgress: (copiedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
+        replaceExisting: Boolean = false
     ): DocumentFile {
         require(!source.isDirectory || !isSameOrDescendant(source, destination)) {
             "A folder cannot be moved into itself."
@@ -60,7 +65,7 @@ object SafFileOperations {
         // Moving an item into its current parent must be a no-op, not a copy-and-rename.
         if (source.parentFile?.uri == destination.uri) return source
 
-        val copied = copy(resolver, source, destination, onProgress)
+        val copied = copy(resolver, source, destination, onProgress, replaceExisting)
         currentCoroutineContext().ensureActive()
         if (!source.delete()) error("The copy succeeded, but the original item could not be deleted. Check both copies.")
         return copied
@@ -105,10 +110,18 @@ object SafFileOperations {
         resolver: ContentResolver,
         source: DocumentFile,
         parent: DocumentFile,
+        replaceExisting: Boolean,
         onBytesCopied: (Long) -> Unit
     ): DocumentFile? {
         currentCoroutineContext().ensureActive()
-        val name = uniqueName(parent, source.name ?: "New item", source.isDirectory)
+        val originalName = source.name ?: "New item"
+        val collision = parent.listFiles().firstOrNull { it.name.equals(originalName, ignoreCase = true) }
+        val name = if (collision != null && replaceExisting) {
+            require(collision.delete()) { "Unable to replace existing item: $originalName" }
+            originalName
+        } else {
+            uniqueName(parent, originalName, source.isDirectory)
+        }
         if (source.isDirectory) {
             val target = parent.createDirectory(name) ?: return null
             val entries = try {
@@ -123,7 +136,7 @@ object SafFileOperations {
             try {
                 for (child in entries) {
                     currentCoroutineContext().ensureActive()
-                    if (copyEntry(resolver, child, target, onBytesCopied) == null) {
+                    if (copyEntry(resolver, child, target, replaceExisting, onBytesCopied) == null) {
                         deleteTree(target)
                         return null
                     }
