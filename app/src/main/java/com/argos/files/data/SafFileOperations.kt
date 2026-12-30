@@ -45,13 +45,14 @@ object SafFileOperations {
         var lastReportedBytes = 0L
         onProgress(0L, totalBytes)
         val result = copyEntry(resolver, source, destination, replaceExisting, skipExisting, skippedSourceUris) { delta ->
-            copiedBytes = (copiedBytes + delta).coerceAtMost(totalBytes)
+            val updatedBytes = if (Long.MAX_VALUE - copiedBytes < delta) Long.MAX_VALUE else copiedBytes + delta
+            copiedBytes = if (totalBytes > 0L) updatedBytes.coerceAtMost(totalBytes) else updatedBytes
             if (copiedBytes - lastReportedBytes >= 256 * 1024L) {
                 lastReportedBytes = copiedBytes
                 onProgress(copiedBytes, totalBytes)
             }
         } ?: error("Unable to copy: ${source.name.orEmpty()}")
-        onProgress(totalBytes, totalBytes)
+        onProgress(if (totalBytes > 0L) totalBytes else copiedBytes, totalBytes)
         return result
     }
 
