@@ -22,7 +22,9 @@
 - [x] Batch copy/move using one destination picker for the selected items.
 - [ ] Other batch operations.
 - [x] Per-item transfer progress and cancellation, including cleanup of partial copied files/folders and recursive-copy failure cleanup.
-- [ ] Byte-level progress and detailed per-item error/conflict UI.
+- [x] Byte-level transfer progress with an indeterminate fallback for providers that do not report file sizes.
+- [x] Automatic collision-safe copy naming that preserves the original item.
+- [ ] User-selectable conflict actions (replace, keep both, skip) and richer per-item error UI.
 - [x] Search/filter within the currently open folder by name and MIME type.
 - [ ] Search across folders and recent locations.
 - [ ] Bookmarks, history and multi-tab navigation.

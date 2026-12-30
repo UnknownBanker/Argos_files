@@ -92,10 +92,13 @@ object SafFileOperations {
     private suspend fun calculateTotalBytes(source: DocumentFile): Long {
         currentCoroutineContext().ensureActive()
         if (!source.isDirectory) return source.length().coerceAtLeast(0L)
-        return source.listFiles().sumOf { child ->
+        var total = 0L
+        for (child in source.listFiles()) {
             currentCoroutineContext().ensureActive()
-            calculateTotalBytes(child)
+            val childBytes = calculateTotalBytes(child)
+            total = if (Long.MAX_VALUE - total < childBytes) Long.MAX_VALUE else total + childBytes
         }
+        return total
     }
 
     private suspend fun copyEntry(
@@ -177,7 +180,7 @@ object SafFileOperations {
         val extension = if (hasExtension) original.substring(dot) else ""
         var index = 1
         while (true) {
-            val candidate = "$base  (Copy $index)$extension"
+            val candidate = "$base (Copy $index)$extension"
             if (existing.none { it.equals(candidate, ignoreCase = true) }) return candidate
             index++
         }
