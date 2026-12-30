@@ -2,6 +2,7 @@ package com.argos.files.data
 
 import android.content.ContentResolver
 import android.provider.DocumentsContract
+import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -29,7 +30,8 @@ object SafFileOperations {
         destination: DocumentFile,
         onProgress: (copiedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
         replaceExisting: Boolean = false,
-        skipExisting: Boolean = false
+        skipExisting: Boolean = false,
+        skippedSourceUris: MutableSet<Uri>? = null
     ): DocumentFile {
         require(destination.isDirectory && destination.canWrite()) { "The selected destination is not writable." }
         require(!replaceExisting || source.parentFile?.uri != destination.uri) {
@@ -42,7 +44,7 @@ object SafFileOperations {
         var copiedBytes = 0L
         var lastReportedBytes = 0L
         onProgress(0L, totalBytes)
-        val result = copyEntry(resolver, source, destination, replaceExisting, skipExisting) { delta ->
+        val result = copyEntry(resolver, source, destination, replaceExisting, skipExisting, skippedSourceUris) { delta ->
             copiedBytes = (copiedBytes + delta).coerceAtMost(totalBytes)
             if (copiedBytes - lastReportedBytes >= 256 * 1024L) {
                 lastReportedBytes = copiedBytes
@@ -58,17 +60,41 @@ object SafFileOperations {
         source: DocumentFile,
         destination: DocumentFile,
         onProgress: (copiedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
-        replaceExisting: Boolean = false
+        replaceExisting: Boolean = false,
+        skipExisting: Boolean = false
     ): DocumentFile {
         require(!source.isDirectory || !isSameOrDescendant(source, destination)) {
             "A folder cannot be moved into itself."
         }
         if (source.parentFile?.uri == destination.uri) return source
 
-        val copied = copy(resolver, source, destination, onProgress, replaceExisting, false)
+        val skippedSourceUris = mutableSetOf<Uri>()
+        val copied = copy(
+            resolver, source, destination, onProgress,
+            replaceExisting, skipExisting, skippedSourceUris
+        )
         currentCoroutineContext().ensureActive()
-        if (!source.delete()) error("The copy succeeded, but the original item could not be deleted. Check both copies.")
+        pruneMovedSource(source, skippedSourceUris)
         return copied
+    }
+
+    /**
+     * Delete only source entries that were successfully copied. Skipped entries and
+     * their required parent folders remain in place, preventing data loss on moves.
+     */
+    private suspend fun pruneMovedSource(source: DocumentFile, skippedSourceUris: Set<Uri>) {
+        currentCoroutineContext().ensureActive()
+        if (source.uri in skippedSourceUris) return
+        if (source.isDirectory) {
+            for (child in source.listFiles()) {
+                pruneMovedSource(child, skippedSourceUris)
+            }
+            if (source.listFiles().isEmpty() && !source.delete()) {
+                error("The copy succeeded, but an empty original folder could not be deleted: ${source.name.orEmpty()}")
+            }
+        } else if (!source.delete()) {
+            error("The copy succeeded, but the original item could not be deleted: ${source.name.orEmpty()}")
+        }
     }
 
     private fun isSameOrDescendant(source: DocumentFile, destination: DocumentFile): Boolean {
@@ -109,12 +135,16 @@ object SafFileOperations {
         parent: DocumentFile,
         replaceExisting: Boolean,
         skipExisting: Boolean,
+        skippedSourceUris: MutableSet<Uri>?,
         onBytesCopied: (Long) -> Unit
     ): DocumentFile? {
         currentCoroutineContext().ensureActive()
         val originalName = source.name ?: "New item"
         val collision = parent.listFiles().firstOrNull { it.name.equals(originalName, ignoreCase = true) }
-        if (collision != null && skipExisting) return collision
+        if (collision != null && skipExisting) {
+            skippedSourceUris?.add(source.uri)
+            return collision
+        }
         val backup = if (collision != null && replaceExisting) {
             stageExistingItem(parent, collision, originalName)
         } else null
@@ -132,7 +162,7 @@ object SafFileOperations {
             try {
                 for (child in source.listFiles()) {
                     currentCoroutineContext().ensureActive()
-                    if (copyEntry(resolver, child, target, replaceExisting, skipExisting, onBytesCopied) == null) {
+                    if (copyEntry(resolver, child, target, replaceExisting, skipExisting, skippedSourceUris, onBytesCopied) == null) {
                         error("Unable to copy item: ${child.name.orEmpty()}")
                     }
                 }
