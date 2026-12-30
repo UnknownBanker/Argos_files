@@ -29,6 +29,7 @@
 - [ ] Skip-per-item conflict action and richer per-item error UI.
 - [x] Search/filter within the currently open folder by name and MIME type.
 - [x] Sort folders and files by name, modified date, size or type, in ascending or descending order.
+- [x] Switch between adaptive grid and compact list file views.
 - [ ] Search across folders and recent locations.
 - [ ] Bookmarks, history and multi-tab navigation.
 

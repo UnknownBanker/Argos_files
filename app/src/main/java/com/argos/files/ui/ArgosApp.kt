@@ -19,6 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Folder
@@ -30,6 +32,8 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -122,6 +126,7 @@ fun ArgosApp() {
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var sortOption by remember { mutableStateOf("Name") }
     var sortDescending by remember { mutableStateOf(false) }
+    var gridView by remember { mutableStateOf(false) }
     val selectedUris = remember { mutableStateListOf<String>() }
     val visibleChildren = children.filter { file ->
         val query = searchQuery.trim()
@@ -621,6 +626,12 @@ fun ArgosApp() {
                 },
                 actions = {
                     if (currentFolder != null) {
+                        IconButton(onClick = { gridView = !gridView }, enabled = !isWorking) {
+                            Icon(
+                                if (gridView) Icons.Default.ViewList else Icons.Default.GridView,
+                                contentDescription = if (gridView) "Switch to list view" else "Switch to grid view"
+                            )
+                        }
                         androidx.compose.foundation.layout.Box {
                             IconButton(onClick = { sortMenuExpanded = true }, enabled = !isWorking) {
                                 Icon(Icons.Default.Sort, contentDescription = "Sort files")
@@ -804,87 +815,193 @@ fun ArgosApp() {
             } else if (visibleChildren.isEmpty()) {
                 Text("No matching items found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    items(visibleChildren, key = { it.uri.toString() }) { file ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f).clickable {
+                if (gridView) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 152.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(visibleChildren, key = { it.uri.toString() }) { file ->
+                            val selected = file.uri.toString() in selectedUris
+                            Card(
+                                modifier = Modifier.fillMaxWidth().clickable {
                                     if (selectionMode) {
                                         val key = file.uri.toString()
                                         if (key in selectedUris) selectedUris.remove(key) else selectedUris.add(key)
                                     } else if (file.isDirectory) showFolder(file) else openFile(file)
-                                }.padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                Icon(
-                                    if (file.isDirectory) Icons.Default.Folder else Icons.Default.Storage,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
+                                },
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                                    else MaterialTheme.colorScheme.surfaceContainerLow
                                 )
-                                Column(Modifier.weight(1f)) {
-                                    Text(file.name ?: "Unnamed file", style = MaterialTheme.typography.bodyLarge)
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Icon(
+                                            if (file.isDirectory) Icons.Default.Folder else Icons.Default.Storage,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(4.dp)
+                                        )
+                                        if (selectionMode) {
+                                            Checkbox(
+                                                checked = selected,
+                                                onCheckedChange = { checked ->
+                                                    val key = file.uri.toString()
+                                                    if (checked && key !in selectedUris) selectedUris.add(key)
+                                                    else if (!checked) selectedUris.remove(key)
+                                                }
+                                            )
+                                        } else {
+                                            androidx.compose.foundation.layout.Box {
+                                                IconButton(onClick = { menuFile = file }) {
+                                                    Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                                                }
+                                                DropdownMenu(
+                                                    expanded = menuFile?.uri == file.uri,
+                                                    onDismissRequest = { menuFile = null }
+                                                ) {
+                                                    DropdownMenuItem(text = { Text("Details") }, onClick = {
+                                                        menuFile = null
+                                                        detailsFile = file
+                                                    })
+                                                    if (!file.isDirectory) {
+                                                        DropdownMenuItem(text = { Text("Share") }, onClick = {
+                                                            menuFile = null
+                                                            shareFile(file)
+                                                        })
+                                                    }
+                                                    DropdownMenuItem(text = { Text("Rename") }, onClick = {
+                                                        menuFile = null
+                                                        dialogFile = file
+                                                        dialogAction = "rename"
+                                                        renameValue = file.name.orEmpty()
+                                                    })
+                                                    DropdownMenuItem(text = { Text("Copy") }, onClick = {
+                                                        menuFile = null
+                                                        startTransfer(file, "Copy")
+                                                    })
+                                                    DropdownMenuItem(text = { Text("Move") }, onClick = {
+                                                        menuFile = null
+                                                        startTransfer(file, "Move")
+                                                    })
+                                                    DropdownMenuItem(text = { Text("Delete") }, onClick = {
+                                                        menuFile = null
+                                                        dialogFile = file
+                                                        dialogAction = "delete"
+                                                    })
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        file.name ?: "Unnamed file",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 2
+                                    )
                                     Text(
                                         if (file.isDirectory) "Folder" else file.type ?: "File",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
                                     )
                                 }
                             }
-                            if (selectionMode) {
-                                Checkbox(
-                                    checked = file.uri.toString() in selectedUris,
-                                    onCheckedChange = { checked ->
-                                        val key = file.uri.toString()
-                                        if (checked && key !in selectedUris) selectedUris.add(key)
-                                        else if (!checked) selectedUris.remove(key)
-                                    }
-                                )
-                            } else androidx.compose.foundation.layout.Box {
-                                IconButton(onClick = { menuFile = file }) {
-                                    Icon(Icons.Default.MoreVert, contentDescription = "More options")
-                                }
-                                DropdownMenu(
-                                    expanded = menuFile?.uri == file.uri,
-                                    onDismissRequest = { menuFile = null }
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        items(visibleChildren, key = { it.uri.toString() }) { file ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.weight(1f).clickable {
+                                        if (selectionMode) {
+                                            val key = file.uri.toString()
+                                            if (key in selectedUris) selectedUris.remove(key) else selectedUris.add(key)
+                                        } else if (file.isDirectory) showFolder(file) else openFile(file)
+                                    }.padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                                 ) {
-                                    DropdownMenuItem(text = { Text("Details") }, onClick = {
-                                        menuFile = null
-                                        detailsFile = file
-                                    })
-                                    if (!file.isDirectory) {
-                                        DropdownMenuItem(text = { Text("Share") }, onClick = {
+                                    Icon(
+                                        if (file.isDirectory) Icons.Default.Folder else Icons.Default.Storage,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Column(Modifier.weight(1f)) {
+                                        Text(file.name ?: "Unnamed file", style = MaterialTheme.typography.bodyLarge)
+                                        Text(
+                                            if (file.isDirectory) "Folder" else file.type ?: "File",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                if (selectionMode) {
+                                    Checkbox(
+                                        checked = file.uri.toString() in selectedUris,
+                                        onCheckedChange = { checked ->
+                                            val key = file.uri.toString()
+                                            if (checked && key !in selectedUris) selectedUris.add(key)
+                                            else if (!checked) selectedUris.remove(key)
+                                        }
+                                    )
+                                } else androidx.compose.foundation.layout.Box {
+                                    IconButton(onClick = { menuFile = file }) {
+                                        Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                                    }
+                                    DropdownMenu(
+                                        expanded = menuFile?.uri == file.uri,
+                                        onDismissRequest = { menuFile = null }
+                                    ) {
+                                        DropdownMenuItem(text = { Text("Details") }, onClick = {
                                             menuFile = null
-                                            shareFile(file)
+                                            detailsFile = file
+                                        })
+                                        if (!file.isDirectory) {
+                                            DropdownMenuItem(text = { Text("Share") }, onClick = {
+                                                menuFile = null
+                                                shareFile(file)
+                                            })
+                                        }
+                                        DropdownMenuItem(text = { Text("Rename") }, onClick = {
+                                            menuFile = null
+                                            dialogFile = file
+                                            dialogAction = "rename"
+                                            renameValue = file.name.orEmpty()
+                                        })
+                                        DropdownMenuItem(text = { Text("Copy") }, onClick = {
+                                            menuFile = null
+                                            startTransfer(file, "Copy")
+                                        })
+                                        DropdownMenuItem(text = { Text("Move") }, onClick = {
+                                            menuFile = null
+                                            startTransfer(file, "Move")
+                                        })
+                                        DropdownMenuItem(text = { Text("Delete") }, onClick = {
+                                            menuFile = null
+                                            dialogFile = file
+                                            dialogAction = "delete"
                                         })
                                     }
-                                    DropdownMenuItem(text = { Text("Rename") }, onClick = {
-                                        menuFile = null
-                                        dialogFile = file
-                                        dialogAction = "rename"
-                                        renameValue = file.name.orEmpty()
-                                    })
-                                    DropdownMenuItem(text = { Text("Copy") }, onClick = {
-                                        menuFile = null
-                                        startTransfer(file, "Copy")
-                                    })
-                                    DropdownMenuItem(text = { Text("Move") }, onClick = {
-                                        menuFile = null
-                                        startTransfer(file, "Move")
-                                    })
-                                    DropdownMenuItem(text = { Text("Delete") }, onClick = {
-                                        menuFile = null
-                                        dialogFile = file
-                                        dialogAction = "delete"
-                                    })
                                 }
                             }
                         }
