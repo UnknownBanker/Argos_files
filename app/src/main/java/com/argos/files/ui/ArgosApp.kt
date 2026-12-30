@@ -118,12 +118,6 @@ fun ArgosApp() {
         }
     }
 
-    fun startTransfer(file: DocumentFile, action: String) {
-        transferFile = file
-        transferAction = action
-        destinationPicker.launch(null)
-    }
-
     val destinationPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri: Uri? ->
@@ -162,6 +156,12 @@ fun ArgosApp() {
                 }
             }
         }
+    }
+
+    fun startTransfer(file: DocumentFile, action: String) {
+        transferFile = file
+        transferAction = action
+        destinationPicker.launch(null)
     }
 
     val folderPicker = rememberLauncherForActivityResult(
