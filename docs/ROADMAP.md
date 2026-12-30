@@ -26,7 +26,7 @@
 - [x] Byte-level transfer progress with an indeterminate fallback for providers that do not report file sizes.
 - [x] Automatic collision-safe copy naming that preserves the original item.
 - [x] User-selectable conflict actions to replace existing items safely or keep both.
-- [ ] Skip-per-item conflict action and richer per-item error UI.
+- [x] Skip existing conflicting items recursively during folder copy/move.\n- [ ] Richer per-item error UI.
 - [x] Search/filter within the currently open folder by name and MIME type.
 - [x] Sort folders and files by name, modified date, size or type, in ascending or descending order.
 - [x] Switch between adaptive grid and compact list file views.
