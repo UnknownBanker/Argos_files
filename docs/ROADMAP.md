@@ -24,7 +24,8 @@
 - [x] Per-item transfer progress and cancellation, including cleanup of partial copied files/folders and recursive-copy failure cleanup.
 - [x] Byte-level transfer progress with an indeterminate fallback for providers that do not report file sizes.
 - [x] Automatic collision-safe copy naming that preserves the original item.
-- [ ] User-selectable conflict actions (replace, keep both, skip) and richer per-item error UI.
+- [x] User-selectable conflict actions to replace existing items safely or keep both.
+- [ ] Skip-per-item conflict action and richer per-item error UI.
 - [x] Search/filter within the currently open folder by name and MIME type.
 - [ ] Search across folders and recent locations.
 - [ ] Bookmarks, history and multi-tab navigation.

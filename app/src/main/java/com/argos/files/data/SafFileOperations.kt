@@ -116,41 +116,56 @@ object SafFileOperations {
         currentCoroutineContext().ensureActive()
         val originalName = source.name ?: "New item"
         val collision = parent.listFiles().firstOrNull { it.name.equals(originalName, ignoreCase = true) }
-        val name = if (collision != null && replaceExisting) {
-            require(collision.delete()) { "Unable to replace existing item: $originalName" }
+        val backup = if (collision != null && replaceExisting) {
+            val backupName = uniqueName(parent, "$originalName (Backup)", collision.isDirectory)
+            require(collision.renameTo(backupName)) { "Unable to safely stage the existing item: $originalName" }
+            parent.findFile(backupName) ?: error("Unable to locate the staged backup: $backupName")
+        } else null
+        val name = if (backup != null || collision == null) {
             originalName
         } else {
             uniqueName(parent, originalName, source.isDirectory)
         }
+
         if (source.isDirectory) {
-            val target = parent.createDirectory(name) ?: return null
-            val entries = try {
-                source.listFiles().toList()
-            } catch (cancelled: CancellationException) {
-                deleteTree(target)
-                throw cancelled
-            } catch (_: Exception) {
-                deleteTree(target)
+            val target = parent.createDirectory(name) ?: run {
+                if (backup != null && !backup.renameTo(originalName)) {
+                    error("Unable to restore the previous item: ${backup.name}")
+                }
                 return null
             }
             try {
-                for (child in entries) {
+                for (child in source.listFiles()) {
                     currentCoroutineContext().ensureActive()
                     if (copyEntry(resolver, child, target, replaceExisting, onBytesCopied) == null) {
-                        deleteTree(target)
-                        return null
+                        error("Unable to copy item: ${child.name.orEmpty()}")
                     }
                 }
             } catch (cancelled: CancellationException) {
                 deleteTree(target)
+                if (backup != null && !backup.renameTo(originalName)) {
+                    error("Copy cancelled; the previous item remains under the name ${backup.name}.")
+                }
                 throw cancelled
             } catch (_: Exception) {
                 deleteTree(target)
+                if (backup != null && !backup.renameTo(originalName)) {
+                    error("Copy failed; the previous item remains under the name ${backup.name}.")
+                }
                 return null
+            }
+            if (backup != null && !backup.delete()) {
+                error("Replacement copied, but the previous item remains as ${backup.name}.")
             }
             return target
         }
-        val target = parent.createFile(source.type ?: "application/octet-stream", name) ?: return null
+
+        val target = parent.createFile(source.type ?: "application/octet-stream", name) ?: run {
+            if (backup != null && !backup.renameTo(originalName)) {
+                error("Unable to restore the previous item: ${backup.name}")
+            }
+            return null
+        }
         val copied = try {
             resolver.openInputStream(source.uri)?.use { input ->
                 resolver.openOutputStream(target.uri, "w")?.use { output ->
@@ -167,13 +182,22 @@ object SafFileOperations {
             true
         } catch (cancelled: CancellationException) {
             target.delete()
+            if (backup != null && !backup.renameTo(originalName)) {
+                error("Copy cancelled; the previous item remains under the name ${backup.name}.")
+            }
             throw cancelled
         } catch (_: Exception) {
             false
         }
         if (!copied) {
             target.delete()
+            if (backup != null && !backup.renameTo(originalName)) {
+                error("Copy failed; the previous item remains under the name ${backup.name}.")
+            }
             return null
+        }
+        if (backup != null && !backup.delete()) {
+            error("Replacement copied, but the previous item remains as ${backup.name}.")
         }
         return target
     }
