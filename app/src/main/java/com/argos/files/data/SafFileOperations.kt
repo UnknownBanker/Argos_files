@@ -62,7 +62,6 @@ object SafFileOperations {
         require(!source.isDirectory || !isSameOrDescendant(source, destination)) {
             "A folder cannot be moved into itself."
         }
-        // Moving an item into its current parent must be a no-op, not a copy-and-rename.
         if (source.parentFile?.uri == destination.uri) return source
 
         val copied = copy(resolver, source, destination, onProgress, replaceExisting)
@@ -73,17 +72,14 @@ object SafFileOperations {
 
     private fun isSameOrDescendant(source: DocumentFile, destination: DocumentFile): Boolean {
         if (source.uri == destination.uri) return true
-
-        // Prefer provider-aware parent traversal; Document IDs are opaque for many SAF providers.
         var ancestor: DocumentFile? = destination
         var depth = 0
         while (ancestor != null && depth < 256) {
-            val current = ancestor ?: break
+            val current = ancestor
             if (current.uri == source.uri) return true
             ancestor = runCatching { current.parentFile }.getOrNull()
             depth++
         }
-        // Fallback for providers whose DocumentFile implementation cannot expose parents.
         return runCatching {
             fun id(uri: android.net.Uri): String = if (uri.pathSegments.contains("document")) {
                 DocumentsContract.getDocumentId(uri)
@@ -117,9 +113,7 @@ object SafFileOperations {
         val originalName = source.name ?: "New item"
         val collision = parent.listFiles().firstOrNull { it.name.equals(originalName, ignoreCase = true) }
         val backup = if (collision != null && replaceExisting) {
-            val backupName = uniqueName(parent, "$originalName (Backup)", collision.isDirectory)
-            require(collision.renameTo(backupName)) { "Unable to safely stage the existing item: $originalName" }
-            parent.findFile(backupName) ?: error("Unable to locate the staged backup: $backupName")
+            stageExistingItem(parent, collision, originalName)
         } else null
         val name = if (backup != null || collision == null) {
             originalName
@@ -129,9 +123,7 @@ object SafFileOperations {
 
         if (source.isDirectory) {
             val target = parent.createDirectory(name) ?: run {
-                if (backup != null && !backup.renameTo(originalName)) {
-                    error("Unable to restore the previous item: ${backup.name}")
-                }
+                restoreBackup(backup, originalName)
                 return null
             }
             try {
@@ -143,15 +135,11 @@ object SafFileOperations {
                 }
             } catch (cancelled: CancellationException) {
                 deleteTree(target)
-                if (backup != null && !backup.renameTo(originalName)) {
-                    error("Copy cancelled; the previous item remains under the name ${backup.name}.")
-                }
+                restoreBackup(backup, originalName, "Copy cancelled")
                 throw cancelled
             } catch (_: Exception) {
                 deleteTree(target)
-                if (backup != null && !backup.renameTo(originalName)) {
-                    error("Copy failed; the previous item remains under the name ${backup.name}.")
-                }
+                restoreBackup(backup, originalName, "Copy failed")
                 return null
             }
             if (backup != null && !backup.delete()) {
@@ -161,9 +149,7 @@ object SafFileOperations {
         }
 
         val target = parent.createFile(source.type ?: "application/octet-stream", name) ?: run {
-            if (backup != null && !backup.renameTo(originalName)) {
-                error("Unable to restore the previous item: ${backup.name}")
-            }
+            restoreBackup(backup, originalName)
             return null
         }
         val copied = try {
@@ -182,24 +168,47 @@ object SafFileOperations {
             true
         } catch (cancelled: CancellationException) {
             target.delete()
-            if (backup != null && !backup.renameTo(originalName)) {
-                error("Copy cancelled; the previous item remains under the name ${backup.name}.")
-            }
+            restoreBackup(backup, originalName, "Copy cancelled")
             throw cancelled
         } catch (_: Exception) {
             false
         }
         if (!copied) {
             target.delete()
-            if (backup != null && !backup.renameTo(originalName)) {
-                error("Copy failed; the previous item remains under the name ${backup.name}.")
-            }
+            restoreBackup(backup, originalName, "Copy failed")
             return null
         }
         if (backup != null && !backup.delete()) {
             error("Replacement copied, but the previous item remains as ${backup.name}.")
         }
         return target
+    }
+
+    /**
+     * Stage the old entry before replacement. If the provider renames it but cannot
+     * resolve the renamed entry, make a best-effort restoration before failing.
+     */
+    private fun stageExistingItem(
+        parent: DocumentFile,
+        collision: DocumentFile,
+        originalName: String
+    ): DocumentFile {
+        val backupName = uniqueName(parent, "$originalName (Backup)", collision.isDirectory)
+        require(collision.renameTo(backupName)) {
+            "Unable to safely stage the existing item: $originalName"
+        }
+        return parent.findFile(backupName) ?: run {
+            if (!collision.renameTo(originalName)) {
+                error("Unable to locate or restore the staged item. Its backup name may be $backupName.")
+            }
+            error("Unable to locate the staged item; the original item was restored.")
+        }
+    }
+
+    private fun restoreBackup(backup: DocumentFile?, originalName: String, reason: String = "Operation failed") {
+        if (backup != null && !backup.renameTo(originalName)) {
+            error("$reason; the previous item remains under the name ${backup.name}.")
+        }
     }
 
     private fun deleteTree(document: DocumentFile) {
