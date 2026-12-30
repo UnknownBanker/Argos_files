@@ -50,6 +50,11 @@ internal class FileBrowserViewModel(
         loadFolder(folder, nextStack)
     }
 
+    fun openFolderStack(stack: List<DocumentFile>) {
+        val folder = stack.lastOrNull() ?: return
+        loadFolder(folder, stack)
+    }
+
     fun refreshFolder() {
         val state = _uiState.value
         val folder = state.currentFolder ?: return

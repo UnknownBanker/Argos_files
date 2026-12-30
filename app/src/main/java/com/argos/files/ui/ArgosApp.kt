@@ -167,15 +167,15 @@ fun ArgosApp() {
 
     fun openShortcut(shortcut: FolderShortcut) {
         scope.launch {
-            val folder = withContext(Dispatchers.IO) {
-                FolderShortcutStore.resolve(context, shortcut)
+            val resolvedStack = withContext(Dispatchers.IO) {
+                FolderShortcutStore.resolveStack(context, shortcut)
             }
-            if (folder == null) {
+            if (resolvedStack == null) {
                 bookmarks = FolderShortcutStore.remove(context, "bookmarks", shortcut)
                 recentFolders = FolderShortcutStore.remove(context, "recent", shortcut)
                 snackbarHostState.showSnackbar("This folder is no longer available.")
             } else {
-                browserViewModel.openFolder(folder, resetStack = true)
+                browserViewModel.openFolderStack(resolvedStack)
                 selectedUris.clear()
                 selectionMode = false
                 searchQuery = ""
@@ -651,8 +651,8 @@ fun ArgosApp() {
                         IconButton(onClick = { toggleBookmark() }, enabled = !isWorking) {
                             Icon(
                                 Icons.Default.Star,
-                                contentDescription = if (bookmarks.any { it.documentIds == FolderShortcutStore.idsFromStack(folderStack) }) "Remove bookmark" else "Bookmark folder",
-                                tint = if (bookmarks.any { it.documentIds == FolderShortcutStore.idsFromStack(folderStack) }) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                contentDescription = if (bookmarks.any { it.rootUri == context.getSharedPreferences("argos_files", android.content.Context.MODE_PRIVATE).getString("last_opened_tree_uri", null) && it.documentIds == FolderShortcutStore.idsFromStack(folderStack) }) "Remove bookmark" else "Bookmark folder",
+                                tint = if (bookmarks.any { it.rootUri == context.getSharedPreferences("argos_files", android.content.Context.MODE_PRIVATE).getString("last_opened_tree_uri", null) && it.documentIds == FolderShortcutStore.idsFromStack(folderStack) }) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         IconButton(onClick = { showShortcutsDialog = true }, enabled = !isWorking) {

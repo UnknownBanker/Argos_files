@@ -64,21 +64,25 @@ internal object FolderShortcutStore {
         return updated
     }
 
-    fun resolve(context: Context, shortcut: FolderShortcut): DocumentFile? {
+    fun resolveStack(context: Context, shortcut: FolderShortcut): List<DocumentFile>? {
         val treeUri = Uri.parse(shortcut.rootUri)
         val hasAccess = context.contentResolver.persistedUriPermissions.any {
             it.uri == treeUri && it.isReadPermission
         }
         if (!hasAccess) return null
-        var folder = DocumentFile.fromTreeUri(context, treeUri) ?: return null
+        val root = DocumentFile.fromTreeUri(context, treeUri) ?: return null
+        if (!root.isDirectory || !root.canRead()) return null
+        val stack = mutableListOf(root)
+        var folder = root
         shortcut.documentIds.forEach { expectedId ->
             folder = folder.listFiles().firstOrNull { child ->
                 child.isDirectory && runCatching {
                     DocumentsContract.getDocumentId(child.uri) == expectedId
                 }.getOrDefault(false)
             } ?: return null
+            stack += folder
         }
-        return folder.takeIf { it.isDirectory && it.canRead() }
+        return stack
     }
 
     private fun save(context: Context, key: String, shortcuts: List<FolderShortcut>) {
