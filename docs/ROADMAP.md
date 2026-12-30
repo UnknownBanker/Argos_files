@@ -33,6 +33,7 @@
 - [x] Extract reusable grid/list item UI into dedicated UI components.
 - [x] Centralize file/folder context actions in one reusable component.
 - [x] Move folder listing, navigation stack and loading/error state into a ViewModel and repository.
+- [x] Extract file details, conflict and batch-delete dialogs into reusable UI components.
 - [ ] Search across folders and recent locations.
 - [ ] Bookmarks, history and multi-tab navigation.
 
