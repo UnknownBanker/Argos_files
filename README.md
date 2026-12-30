@@ -43,12 +43,14 @@ The versions are centralized in `gradle/libs.versions.toml`. Keep plugin, Gradle
 
 ## Build locally
 
-Install JDK 17 and Android SDK 37, then install Gradle 9.9.4.
+Install JDK 17 and Android SDK 37. The committed Gradle Wrapper downloads the pinned Gradle 9.9.4 distribution automatically.
 
 ```bash
-gradle :app:assembleDebug
-gradle :app:lintDebug :app:testDebugUnitTest
+./gradlew :app:assembleDebug
+./gradlew :app:lintDebug :app:testDebugUnitTest
 ```
+
+On Windows PowerShell, use `.gradlew.bat` instead of `./gradlew`.
 
 The Debug APK is generated at:
 

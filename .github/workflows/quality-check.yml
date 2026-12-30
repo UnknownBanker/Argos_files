@@ -23,7 +23,5 @@ jobs:
         run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "9.9.4"
       - name: Run lint and unit tests only
-        run: gradle --no-daemon --stacktrace :app:lintDebug :app:testDebugUnitTest
+        run: ./gradlew --no-daemon --stacktrace :app:lintDebug :app:testDebugUnitTest

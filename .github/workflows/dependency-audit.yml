@@ -23,10 +23,8 @@ jobs:
         run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "9.9.4"
       - name: Export runtime dependency report
-        run: gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath > dependency-report.txt
+        run: ./gradlew --no-daemon :app:dependencies --configuration debugRuntimeClasspath > dependency-report.txt
       - name: Upload dependency report
         uses: actions/upload-artifact@v4
         with:
