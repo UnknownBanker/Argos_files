@@ -58,6 +58,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -71,6 +72,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.argos.files.data.SafFileOperations
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -99,10 +101,12 @@ fun ArgosApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val folderStack = remember { mutableStateListOf<DocumentFile>() }
-    val currentFolder = folderStack.lastOrNull()
-    val children = remember { mutableStateListOf<DocumentFile>() }
-    var isLoading by remember { mutableStateOf(false) }
+    val browserViewModel: FileBrowserViewModel = viewModel()
+    val browserState by browserViewModel.uiState.collectAsState()
+    val folderStack = browserState.folderStack
+    val currentFolder = browserState.currentFolder
+    val children = browserState.children
+    val isLoading = browserState.isLoading
     var isWorking by remember { mutableStateOf(false) }
     var transferJob by remember { mutableStateOf<Job?>(null) }
     var transferProgress by remember { mutableStateOf("") }
@@ -146,35 +150,22 @@ fun ArgosApp() {
         )
     }
 
-    fun showFolder(folder: DocumentFile, addToStack: Boolean = true) {
-        scope.launch {
-            isLoading = true
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    folder.listFiles().sortedWith(
-                        compareBy<DocumentFile> { !it.isDirectory }
-                            .thenBy { it.name?.lowercase().orEmpty() }
-                    )
-                }
-            }
-            if (result.isSuccess) {
-                if (addToStack) {
-                    folderStack.add(folder)
-                    selectedUris.clear()
-                    selectionMode = false
-                    searchQuery = ""
-                }
-                children.clear()
-                children.addAll(result.getOrDefault(emptyList()))
-            } else {
-                snackbarHostState.showSnackbar("Unable to read files in this folder.")
-            }
-            isLoading = false
-        }
+    fun showFolder(folder: DocumentFile) {
+        browserViewModel.openFolder(folder)
+        selectedUris.clear()
+        selectionMode = false
+        searchQuery = ""
     }
 
     fun refreshFolder() {
-        currentFolder?.let { showFolder(it, addToStack = false) }
+        browserViewModel.refreshFolder()
+    }
+
+    LaunchedEffect(browserState.errorMessage) {
+        browserState.errorMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            browserViewModel.clearError()
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -410,9 +401,10 @@ fun ArgosApp() {
                 }
             }
             DocumentFile.fromTreeUri(context, uri)?.let { root ->
-                folderStack.clear()
-                children.clear()
-                showFolder(root)
+                browserViewModel.openFolder(root, resetStack = true)
+                selectedUris.clear()
+                selectionMode = false
+                searchQuery = ""
             }
         }
     }
@@ -618,8 +610,7 @@ fun ArgosApp() {
                 navigationIcon = {
                     if (folderStack.size > 1) {
                         IconButton(onClick = {
-                            folderStack.removeAt(folderStack.lastIndex)
-                            folderStack.lastOrNull()?.let { showFolder(it, addToStack = false) }
+                            browserViewModel.navigateBack()
                         }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                         }
@@ -724,10 +715,7 @@ fun ArgosApp() {
                         }
                         TextButton(
                             onClick = {
-                                while (folderStack.lastIndex > index) {
-                                    folderStack.removeAt(folderStack.lastIndex)
-                                }
-                                showFolder(folder, addToStack = false)
+                                browserViewModel.navigateTo(folder)
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                         ) {
