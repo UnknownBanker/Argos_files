@@ -24,7 +24,24 @@ import java.util.Locale
  * Call from an IO dispatcher. Extraction rejects unsafe entry paths before writing
  * anything from that entry, preventing ZIP Slip path traversal.
  */
+internal data class ZipArchiveEntryInfo(val name: String, val isDirectory: Boolean, val sizeBytes: Long)
+
 internal object ZipArchiveOperations {
+    suspend fun listArchiveEntries(resolver: ContentResolver, archive: DocumentFile): List<ZipArchiveEntryInfo> {
+        require(!archive.isDirectory) { "Select a ZIP file." }
+        val input = openInput(resolver, archive.uri) ?: throw IOException("Unable to open the ZIP archive.")
+        val entries = mutableListOf<ZipArchiveEntryInfo>()
+        ZipInputStream(BufferedInputStream(input)).use { stream ->
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val entry = stream.nextEntry ?: break
+                val safeName = normalizeArchiveEntryPath(entry.name)
+                entries += ZipArchiveEntryInfo(safeName, entry.isDirectory || safeName.endsWith("/"), entry.size)
+                stream.closeEntry()
+            }
+        }
+        return entries
+    }
 
     suspend fun createArchive(
         resolver: ContentResolver,
