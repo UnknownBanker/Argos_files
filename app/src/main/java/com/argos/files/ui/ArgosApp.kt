@@ -139,6 +139,7 @@ fun ArgosApp() {
     var showShortcutsDialog by remember { mutableStateOf(false) }
     var showStorageLocationsDialog by remember { mutableStateOf(false) }
     var showStorageUsageDialog by remember { mutableStateOf(false) }
+    var archiveViewerFile by remember { mutableStateOf<DocumentFile?>(null) }
     var bookmarks by remember { mutableStateOf(FolderShortcutStore.load(context, "bookmarks")) }
     var recentFolders by remember { mutableStateOf(FolderShortcutStore.load(context, "recent")) }
     val selectedUris = remember { mutableStateListOf<String>() }
@@ -617,6 +618,10 @@ fun ArgosApp() {
 
     if (showStorageUsageDialog) {
         StorageUsageDialog(onDismiss = { showStorageUsageDialog = false })
+    }
+
+    archiveViewerFile?.let { archive ->
+        ZipArchiveViewerDialog(context.contentResolver, archive) { archiveViewerFile = null }
     }
 
     if (showStorageLocationsDialog) {
@@ -1138,6 +1143,7 @@ fun ArgosApp() {
                                     dialogAction = "delete"
                                 },
                                 onArchive = { menuFile = null; startArchive(listOf(file)) },
+                                onBrowseArchive = { menuFile = null; archiveViewerFile = file },
                                 onExtract = { menuFile = null; executeExtract(file) }
                             )
                         }
