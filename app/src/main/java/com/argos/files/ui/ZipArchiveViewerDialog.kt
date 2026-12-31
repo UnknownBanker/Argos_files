@@ -20,7 +20,8 @@ internal fun ZipArchiveViewerDialog(
     resolver: ContentResolver,
     archive: DocumentFile,
     onDismiss: () -> Unit,
-    onExtractSelected: (Set<String>) -> Unit
+    onExtractSelected: (Set<String>) -> Unit,
+    onExtractAndOpen: (String) -> Unit
 ) {
     var entries by remember(archive.uri) { mutableStateOf<List<ZipArchiveEntryInfo>>(emptyList()) }
     var loading by remember(archive.uri) { mutableStateOf(true) }
