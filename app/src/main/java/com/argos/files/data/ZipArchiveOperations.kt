@@ -135,10 +135,8 @@ internal object ZipArchiveOperations {
                 val entry = zip.nextEntry ?: break
                 val safePath = normalizeArchiveEntryPath(entry.name)
                 val isDirectoryEntry = entry.isDirectory || safePath.endsWith("/")
-                val selected = selectedEntries == null || selectedEntries.any { selectedPath ->
-                    safePath == selectedPath ||
-                        (selectedPath.endsWith("/") && safePath.startsWith(selectedPath))
-                }
+                val selected = selectedEntries == null ||
+                    isArchiveEntrySelected(safePath, selectedEntries)
                 if (!selected) {
                     zip.closeEntry()
                     continue
@@ -335,3 +333,10 @@ internal fun normalizeArchiveEntryPath(rawPath: String): String {
     segments.forEach { validateFileName(it) }
     return segments.joinToString("/") + if (isDirectory) "/" else ""
 }
+
+
+internal fun isArchiveEntrySelected(entryPath: String, selectedPaths: Set<String>): Boolean =
+    selectedPaths.any { selectedPath ->
+        entryPath == selectedPath ||
+            (selectedPath.endsWith("/") && entryPath.startsWith(selectedPath))
+    }
