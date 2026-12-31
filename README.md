@@ -21,7 +21,7 @@ A modern Android file manager built independently with Kotlin, Jetpack Compose a
 - SAF folder selection remains available as the privacy-friendly fallback.
 - Folder browsing through Android's `DocumentFile` API, with folders listed before files.
 - Open files through Android's document/content URI flow with read-grant handling.
-- SAF-based copy, move, rename and delete operations, including recursive folder copying, cancellation cleanup, byte-level progress and safe conflict handling (replace or keep both).
+- SAF and direct-file copy, move, rename and delete operations, including recursive folder copying, cancellation cleanup, byte-level progress and safe conflict handling (replace or keep both).
 - File/folder details and file sharing through Android Sharesheet.
 - Multi-select with select-all, confirmed batch deletion and multi-file sharing.
 - Search the current folder by file name or MIME type.
@@ -82,7 +82,7 @@ Do not add APK-producing tasks to the quality or audit workflows.
 
 On Android 11 and newer, direct browsing of shared internal storage and mounted removable volumes uses Android's special All files access permission. Argos Files explains the request in its storage chooser and sends the user to the system settings screen; the user must grant it manually. Android still restricts access to other apps' private `Android/data` and `Android/obb` directories.
 
-Google Play treats `MANAGE_EXTERNAL_STORAGE` as a restricted, high-risk permission. File managers are an eligible core-function category, but Play Console declaration and approval are required before publishing with this permission. If that approval is not obtained, retain the SAF workflow and remove the permission from the Play-distributed manifest variant.
+Google Play treats `MANAGE_EXTERNAL_STORAGE` as a restricted, high-risk permission. File managers are an eligible core-function category, but Play Console declaration and approval are required before publishing with this permission. If that approval is not obtained, remove this permission before the Play submission and ship the SAF-only storage experience.
 
 ## Reference and licensing policy
 
