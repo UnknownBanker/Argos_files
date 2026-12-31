@@ -24,7 +24,7 @@ import java.util.Locale
  * Call from an IO dispatcher. Extraction rejects unsafe entry paths before writing
  * anything from that entry, preventing ZIP Slip path traversal.
  */
-internal data class ZipArchiveEntryInfo(val name: String, val isDirectory: Boolean, val sizeBytes: Long)
+internal data class ZipArchiveEntryInfo(val index: Int, val name: String, val isDirectory: Boolean, val sizeBytes: Long)
 
 internal object ZipArchiveOperations {
     suspend fun listArchiveEntries(resolver: ContentResolver, archive: DocumentFile): List<ZipArchiveEntryInfo> {
@@ -32,6 +32,7 @@ internal object ZipArchiveOperations {
         val input = openInput(resolver, archive.uri) ?: throw IOException("Unable to open the ZIP archive.")
         val entries = mutableListOf<ZipArchiveEntryInfo>()
         ZipInputStream(BufferedInputStream(input)).use { stream ->
+            var entryIndex = 0
             while (true) {
                 currentCoroutineContext().ensureActive()
                 val entry = stream.nextEntry ?: break
@@ -45,6 +46,7 @@ internal object ZipArchiveOperations {
                     entrySize = saturatedAdd(entrySize, count.toLong())
                 }
                 entries += ZipArchiveEntryInfo(
+                    entryIndex++,
                     safeName,
                     entry.isDirectory || safeName.endsWith("/"),
                     if (entry.isDirectory || safeName.endsWith("/")) 0L else entrySize
@@ -113,7 +115,8 @@ internal object ZipArchiveOperations {
         resolver: ContentResolver,
         archive: DocumentFile,
         destination: DocumentFile,
-        selectedEntries: Set<String>? = null,
+        selectedEntries: Set<Int>? = null,
+        onFileExtracted: (entryIndex: Int, entryPath: String, file: DocumentFile) -> Unit = { _, _, _ -> },
         onProgress: (copiedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
     ): Int {
         require(!archive.isDirectory) { "Select a ZIP file." }
@@ -130,13 +133,14 @@ internal object ZipArchiveOperations {
         val input = openInput(resolver, archive.uri)
             ?: error("Unable to open the ZIP archive.")
         ZipInputStream(BufferedInputStream(input)).use { zip ->
+            var entryIndex = 0
             while (true) {
                 currentCoroutineContext().ensureActive()
                 val entry = zip.nextEntry ?: break
+                val currentEntryIndex = entryIndex++
                 val safePath = normalizeArchiveEntryPath(entry.name)
                 val isDirectoryEntry = entry.isDirectory || safePath.endsWith("/")
-                val selected = selectedEntries == null ||
-                    isArchiveEntrySelected(safePath, selectedEntries)
+                val selected = selectedEntries == null || currentEntryIndex in selectedEntries
                 if (!selected) {
                     zip.closeEntry()
                     continue
@@ -171,6 +175,7 @@ internal object ZipArchiveOperations {
                             }
                         }
                         extractedEntries++
+                        onFileExtracted(currentEntryIndex, safePath, target)
                     } catch (cancelled: CancellationException) {
                         target.delete()
                         throw cancelled
@@ -335,8 +340,15 @@ internal fun normalizeArchiveEntryPath(rawPath: String): String {
 }
 
 
-internal fun isArchiveEntrySelected(entryPath: String, selectedPaths: Set<String>): Boolean =
-    selectedPaths.any { selectedPath ->
-        entryPath == selectedPath ||
-            (selectedPath.endsWith("/") && entryPath.startsWith(selectedPath))
-    }
+internal fun expandSelectedArchiveEntryIndices(
+    entries: List<ZipArchiveEntryInfo>,
+    selectedIndices: Set<Int>
+): Set<Int> {
+    val selectedDirectories = entries
+        .filter { it.index in selectedIndices && it.isDirectory }
+        .map { it.name }
+    return entries.asSequence()
+        .filter { entry -> entry.index in selectedIndices || selectedDirectories.any(entry.name::startsWith) }
+        .map { it.index }
+        .toSet()
+}
