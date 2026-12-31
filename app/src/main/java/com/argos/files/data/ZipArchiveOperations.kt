@@ -16,6 +16,7 @@ import java.net.URLConnection
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import java.util.Locale
 
 /**
  * ZIP archive operations for SAF and file-backed DocumentFile instances.
@@ -222,7 +223,7 @@ internal object ZipArchiveOperations {
         directory: Boolean
     ): String {
         val suffix = if (directory) "/" else ""
-        val key = requestedName.removeSuffix("/").lowercase()
+        val key = requestedName.removeSuffix("/").lowercase(Locale.ROOT)
         if (usedNames.add(key)) return requestedName.removeSuffix("/") + suffix
         val dot = if (directory) -1 else requestedName.lastIndexOf('.')
         val hasExtension = dot > 0
@@ -231,7 +232,7 @@ internal object ZipArchiveOperations {
         var index = 1
         while (true) {
             val candidate = "$base (Copy $index)$extension"
-            if (usedNames.add(candidate.lowercase())) return candidate + suffix
+            if (usedNames.add(candidate.lowercase(Locale.ROOT))) return candidate + suffix
             index++
         }
     }
@@ -276,6 +277,6 @@ internal fun normalizeArchiveEntryPath(rawPath: String): String {
     require(segments.isNotEmpty() && segments.all { it.isNotEmpty() && it != "." && it != ".." }) {
         "The archive contains a path traversal entry."
     }
-    segments.forEach(::validateFileName)
+    segments.forEach { validateFileName(it) }
     return segments.joinToString("/") + if (isDirectory) "/" else ""
 }
