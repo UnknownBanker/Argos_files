@@ -470,6 +470,51 @@ fun ArgosApp() {
         openDirectStorageFolder(StorageAccessManager.appPrivateRoot(context))
     }
 
+
+    fun openDirectStorageFolder(folder: File) {
+        browserViewModel.openFolder(DocumentFile.fromFile(folder), resetStack = true)
+        selectedUris.clear()
+        selectionMode = false
+        searchQuery = ""
+        showStorageLocationsDialog = false
+    }
+
+    val allFilesAccessLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        if (StorageAccessManager.hasAllFilesAccess()) {
+            openDirectStorageFolder(StorageAccessManager.primarySharedStorageRoot())
+        } else {
+            scope.launch { snackbarHostState.showSnackbar("All files access was not granted.") }
+        }
+    }
+
+    fun requestAllFilesAccess() {
+        val appSettings = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+            data = Uri.parse("package:" + context.packageName)
+        }
+        try {
+            allFilesAccessLauncher.launch(appSettings)
+        } catch (_: android.content.ActivityNotFoundException) {
+            allFilesAccessLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+        }
+    }
+
+    fun openInternalStorage() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            showStorageLocationsDialog = false
+            folderPicker.launch(null)
+        } else if (!StorageAccessManager.hasAllFilesAccess()) {
+            requestAllFilesAccess()
+        } else {
+            openDirectStorageFolder(StorageAccessManager.primarySharedStorageRoot())
+        }
+    }
+
+    fun openAppPrivateStorage() {
+        openDirectStorageFolder(StorageAccessManager.appPrivateRoot(context))
+    }
+
     val folderPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri: Uri? ->
@@ -501,6 +546,49 @@ fun ArgosApp() {
                 searchQuery = ""
             }
         }
+    }
+
+    if (showStorageLocationsDialog) {
+        val sharedVolumes = StorageAccessManager.availableSharedVolumes(context)
+        AlertDialog(
+            onDismissRequest = { showStorageLocationsDialog = false },
+            title = { Text("Storage locations") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = { openInternalStorage() }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Internal shared storage", modifier = Modifier.fillMaxWidth())
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && StorageAccessManager.hasAllFilesAccess()) {
+                        sharedVolumes.filterNot { it.isPrimary }.forEach { location ->
+                            TextButton(onClick = { openDirectStorageFolder(location.root) }, modifier = Modifier.fillMaxWidth()) {
+                                Text((if (location.isRemovable) "Removable · " else "Storage · ") + location.name)
+                            }
+                        }
+                        if (sharedVolumes.none { !it.isPrimary }) {
+                            Text("No mounted SD card or USB storage found.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        Text("SD card and USB root access requires All files access.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        TextButton(onClick = { showStorageLocationsDialog = false; folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Choose SD card or USB folder", modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                    TextButton(onClick = { openAppPrivateStorage() }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Argos Files private storage", modifier = Modifier.fillMaxWidth())
+                    }
+                    TextButton(onClick = { showStorageLocationsDialog = false; folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Choose another folder (SAF)", modifier = Modifier.fillMaxWidth())
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !StorageAccessManager.hasAllFilesAccess()) {
+                        Button(onClick = { requestAllFilesAccess() }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Grant All files access")
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showStorageLocationsDialog = false }) { Text("Close") } }
+        )
     }
 
     if (showStorageLocationsDialog) {
