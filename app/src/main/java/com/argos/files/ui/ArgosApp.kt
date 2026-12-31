@@ -3,6 +3,9 @@ package com.argos.files.ui
 import android.content.Intent
 import android.content.ClipData
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import java.io.File
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -70,6 +73,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.History
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.argos.files.data.SafFileOperations
+import com.argos.files.data.StorageAccessManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -129,6 +133,7 @@ fun ArgosApp() {
     var sortDescending by remember { mutableStateOf(false) }
     var gridView by remember { mutableStateOf(false) }
     var showShortcutsDialog by remember { mutableStateOf(false) }
+    var showStorageLocationsDialog by remember { mutableStateOf(false) }
     var bookmarks by remember { mutableStateOf(FolderShortcutStore.load(context, "bookmarks")) }
     var recentFolders by remember { mutableStateOf(FolderShortcutStore.load(context, "recent")) }
     val selectedUris = remember { mutableStateListOf<String>() }
@@ -150,6 +155,7 @@ fun ArgosApp() {
     }
 
     fun recordRecent(stack: List<DocumentFile>) {
+        if (stack.firstOrNull()?.uri?.scheme != "content") return
         val rootUri = context.getSharedPreferences("argos_files", android.content.Context.MODE_PRIVATE)
             .getString("last_opened_tree_uri", null) ?: return
         val shortcut = FolderShortcutStore.fromStack(rootUri, stack) ?: return
@@ -232,8 +238,8 @@ fun ArgosApp() {
         if (file.isDirectory) return
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = file.type ?: "*/*"
-            putExtra(Intent.EXTRA_STREAM, file.uri)
-            clipData = ClipData.newUri(context.contentResolver, file.name, file.uri)
+            putExtra(Intent.EXTRA_STREAM, StorageAccessManager.shareableUri(context, file.uri))
+            clipData = ClipData.newUri(context.contentResolver, file.name, StorageAccessManager.shareableUri(context, file.uri))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         try {
@@ -252,9 +258,10 @@ fun ArgosApp() {
             scope.launch { snackbarHostState.showSnackbar("Select at least one file to share.") }
             return
         }
-        val uris = ArrayList(files.map { it.uri })
-        val clip = ClipData.newUri(context.contentResolver, files.first().name, files.first().uri).apply {
-            files.drop(1).forEach { addItem(ClipData.Item(it.uri)) }
+        val shareUris = files.map { StorageAccessManager.shareableUri(context, it.uri) }
+        val uris = ArrayList(shareUris)
+        val clip = ClipData.newUri(context.contentResolver, files.first().name, shareUris.first()).apply {
+            shareUris.drop(1).forEach { addItem(ClipData.Item(it)) }
         }
         val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
             type = files.map { it.type }.distinct().singleOrNull() ?: "*/*"
@@ -276,7 +283,7 @@ fun ArgosApp() {
 
     fun openFile(file: DocumentFile) {
         val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(file.uri, file.type ?: "*/*")
+            setDataAndType(StorageAccessManager.shareableUri(context, file.uri), file.type ?: "*/*")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         try {
