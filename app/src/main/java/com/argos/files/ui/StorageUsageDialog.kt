@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -26,7 +25,6 @@ import com.argos.files.data.StorageAccessManager
 import com.argos.files.data.StorageLocation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.Locale
 
 private data class StorageUsageItem(
@@ -103,7 +101,7 @@ internal fun StorageUsageDialog(onDismiss: () -> Unit) {
                     }
                 }
                 Text(
-                    "Values are reported by Android for each mounted volume. They describe filesystem capacity, not the size of files indexed by Argos Files.",
+                    "Values are reported by Android for each mounted volume. SD card and USB volumes appear when All files access is granted. These values describe filesystem capacity, not the size of files indexed by Argos Files.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
