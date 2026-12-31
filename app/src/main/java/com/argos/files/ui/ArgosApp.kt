@@ -525,7 +525,7 @@ fun ArgosApp() {
         }
     }
 
-    fun executeExtractSelected(archive: DocumentFile, selectedEntries: Set<String>, openAfterExtract: String? = null) {
+    fun executeExtractSelected(archive: DocumentFile, selectedEntries: Set<Int>, openAfterExtractIndex: Int? = null) {
         val destination = currentFolder ?: return
         if (selectedEntries.isEmpty()) return
         archiveViewerFile = null
@@ -535,13 +535,17 @@ fun ArgosApp() {
             transferProgress = "Extracting selected entries…"
             transferProgressFraction = 0f
             transferIndeterminate = true
+            var extractedFileToOpen: DocumentFile? = null
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     ZipArchiveOperations.extractArchive(
                         context.contentResolver,
                         archive,
                         destination,
-                        selectedEntries = selectedEntries
+                        selectedEntries = selectedEntries,
+                        onFileExtracted = { entryIndex, _, file ->
+                            if (entryIndex == openAfterExtractIndex) extractedFileToOpen = file
+                        }
                     ) { copied, _ ->
                         scope.launch {
                             if (isWorking) transferProgress = "Extracting · ${formatBytes(copied)}"
@@ -558,12 +562,8 @@ fun ArgosApp() {
                 result.onSuccess { count ->
                     snackbarHostState.showSnackbar("Extracted $count selected entries.")
                     refreshFolder()
-                    if (openAfterExtract != null) {
-                        var extracted: DocumentFile? = destination
-                        openAfterExtract.split('/').filter { it.isNotEmpty() }.forEach { segment ->
-                            extracted = extracted?.findFile(segment)
-                        }
-                        extracted?.takeIf { !it.isDirectory }?.let { openFile(it) }
+                    if (openAfterExtractIndex != null) {
+                        extractedFileToOpen?.let { openFile(it) }
                             ?: snackbarHostState.showSnackbar("File extracted, but could not be located to open.")
                     }
                 }.onFailure { error ->
@@ -678,8 +678,8 @@ fun ArgosApp() {
             archive = archive,
             onDismiss = { archiveViewerFile = null },
             onExtractSelected = { selected -> executeExtractSelected(archive, selected) },
-            onExtractAndOpen = { entryName ->
-                executeExtractSelected(archive, setOf(entryName), openAfterExtract = entryName)
+            onExtractAndOpen = { entryIndex ->
+                executeExtractSelected(archive, setOf(entryIndex), openAfterExtractIndex = entryIndex)
             }
         )
     }
