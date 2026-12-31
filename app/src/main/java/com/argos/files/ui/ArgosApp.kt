@@ -138,6 +138,7 @@ fun ArgosApp() {
     var gridView by remember { mutableStateOf(false) }
     var showShortcutsDialog by remember { mutableStateOf(false) }
     var showStorageLocationsDialog by remember { mutableStateOf(false) }
+    var showStorageUsageDialog by remember { mutableStateOf(false) }
     var bookmarks by remember { mutableStateOf(FolderShortcutStore.load(context, "bookmarks")) }
     var recentFolders by remember { mutableStateOf(FolderShortcutStore.load(context, "recent")) }
     val selectedUris = remember { mutableStateListOf<String>() }
@@ -614,6 +615,10 @@ fun ArgosApp() {
     }
 
 
+    if (showStorageUsageDialog) {
+        StorageUsageDialog(onDismiss = { showStorageUsageDialog = false })
+    }
+
     if (showStorageLocationsDialog) {
         val sharedVolumes = StorageAccessManager.availableSharedVolumes(context)
         AlertDialog(
@@ -931,6 +936,9 @@ fun ArgosApp() {
                                 }
                             }
                         }
+                    }
+                    IconButton(onClick = { showStorageUsageDialog = true }, enabled = !isWorking) {
+                        Icon(Icons.Default.Storage, contentDescription = "Storage usage")
                     }
                     if (currentFolder != null && selectionMode && selectedUris.isNotEmpty()) {
                         IconButton(onClick = { shareSelectedFiles() }, enabled = !isWorking) {
