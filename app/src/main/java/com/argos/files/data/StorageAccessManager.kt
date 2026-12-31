@@ -10,7 +10,7 @@ import java.io.File
 
 internal data class StorageLocation(val name: String, val root: File, val isPrimary: Boolean, val isRemovable: Boolean)
 
-object StorageAccessManager {
+internal object StorageAccessManager {
     fun hasAllFilesAccess(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
     fun primarySharedStorageRoot(): File = Environment.getExternalStorageDirectory()
     fun appPrivateRoot(context: Context): File = context.filesDir
