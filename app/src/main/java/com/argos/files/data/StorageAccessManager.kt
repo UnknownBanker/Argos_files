@@ -22,6 +22,8 @@ internal object StorageAccessManager {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !hasAllFilesAccess()) return emptyList()
         val manager = context.getSystemService(StorageManager::class.java) ?: return emptyList()
         return manager.storageVolumes.mapNotNull { volume ->
+            val state = volume.state
+            if (state != Environment.MEDIA_MOUNTED && state != Environment.MEDIA_MOUNTED_READ_ONLY) return@mapNotNull null
             val root = runCatching { volume.directory }.getOrNull() ?: return@mapNotNull null
             if (!root.exists() || !root.isDirectory || !root.canRead()) return@mapNotNull null
             StorageLocation(
