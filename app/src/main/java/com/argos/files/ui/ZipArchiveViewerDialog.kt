@@ -16,10 +16,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun ZipArchiveViewerDialog(resolver: ContentResolver, archive: DocumentFile, onDismiss: () -> Unit) {
+internal fun ZipArchiveViewerDialog(
+    resolver: ContentResolver,
+    archive: DocumentFile,
+    onDismiss: () -> Unit,
+    onExtractSelected: (Set<String>) -> Unit
+) {
     var entries by remember(archive.uri) { mutableStateOf<List<ZipArchiveEntryInfo>>(emptyList()) }
     var loading by remember(archive.uri) { mutableStateOf(true) }
     var error by remember(archive.uri) { mutableStateOf<String?>(null) }
+    var selectedNames by remember(archive.uri) { mutableStateOf<Set<String>>(emptySet()) }
     LaunchedEffect(archive.uri) {
         try {
             entries = withContext(Dispatchers.IO) {
@@ -44,9 +50,26 @@ internal fun ZipArchiveViewerDialog(resolver: ContentResolver, archive: Document
                         Text(entries.size.toString() + " entries", style = MaterialTheme.typography.labelMedium)
                         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
                             itemsIndexed(entries, key = { index, entry -> "$index:${entry.name}" }) { _, entry ->
-                                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                                    Text((if (entry.isDirectory) "📁 " else "📄 ") + entry.name.trimEnd('/'))
-                                    if (!entry.isDirectory) Text(if (entry.sizeBytes < 0) "Size unavailable" else entry.sizeBytes.toString() + " bytes", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(
+                                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = entry.name in selectedNames,
+                                        onCheckedChange = { checked ->
+                                            selectedNames = if (checked) selectedNames + entry.name
+                                            else selectedNames - entry.name
+                                        }
+                                    )
+                                    Column(Modifier.weight(1f)) {
+                                        Text((if (entry.isDirectory) "📁 " else "📄 ") + entry.name.trimEnd('/'))
+                                        if (!entry.isDirectory) Text(
+                                            if (entry.sizeBytes < 0) "Size unavailable" else entry.sizeBytes.toString() + " bytes",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         }
