@@ -19,7 +19,9 @@ internal fun FileItemActionsMenu(
     onRename: () -> Unit,
     onCopy: () -> Unit,
     onMove: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onArchive: () -> Unit,
+    onExtract: () -> Unit
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         DropdownMenuItem(text = { Text("Details") }, onClick = onDetails)
@@ -29,6 +31,10 @@ internal fun FileItemActionsMenu(
         DropdownMenuItem(text = { Text("Rename") }, onClick = onRename)
         DropdownMenuItem(text = { Text("Copy") }, onClick = onCopy)
         DropdownMenuItem(text = { Text("Move") }, onClick = onMove)
+        DropdownMenuItem(text = { Text("Create ZIP") }, onClick = onArchive)
+        if (!file.isDirectory && file.name.orEmpty().endsWith(".zip", ignoreCase = true)) {
+            DropdownMenuItem(text = { Text("Extract here") }, onClick = onExtract)
+        }
         DropdownMenuItem(text = { Text("Delete") }, onClick = onDelete)
     }
 }
