@@ -26,6 +26,7 @@ A modern Android file manager built independently with Kotlin, Jetpack Compose a
 - Multi-select with select-all, confirmed batch deletion and multi-file sharing.
 - Search the current folder by file name or MIME type.
 - Create ZIP archives from selected files/folders and extract ZIP files with collision-safe names and ZIP Slip path validation.
+- View used, free and total capacity for mounted shared-storage volumes.
 - Folder loading indicator and user-facing read/open error messages.
 - Version catalog for centralized dependency management.
 - Manual GitHub Actions workflows.
