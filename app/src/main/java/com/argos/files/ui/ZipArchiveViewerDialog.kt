@@ -77,5 +77,21 @@ internal fun ZipArchiveViewerDialog(
                     }
                 }
             }
-        }, confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } })
+        }, confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val singleFile = entries.firstOrNull { it.name in selectedNames && !it.isDirectory }
+                    ?.takeIf { selectedNames.size == 1 }
+                if (singleFile != null) {
+                    TextButton(
+                        enabled = !loading && error == null,
+                        onClick = { onExtractAndOpen(singleFile.name) }
+                    ) { Text("Extract & open") }
+                }
+                TextButton(
+                    enabled = selectedNames.isNotEmpty() && !loading && error == null,
+                    onClick = { onExtractSelected(selectedNames) }
+                ) { Text("Extract selected (${selectedNames.size})") }
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+        })
 }
