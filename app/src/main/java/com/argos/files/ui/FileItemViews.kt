@@ -160,7 +160,9 @@ internal fun FileItemActionButton(
     onRename: () -> Unit,
     onCopy: () -> Unit,
     onMove: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onArchive: () -> Unit,
+    onExtract: () -> Unit
 ) {
     androidx.compose.foundation.layout.Box {
         IconButton(onClick = onExpand) {
@@ -175,7 +177,9 @@ internal fun FileItemActionButton(
             onRename = onRename,
             onCopy = onCopy,
             onMove = onMove,
-            onDelete = onDelete
+            onDelete = onDelete,
+            onArchive = onArchive,
+            onExtract = onExtract
         )
     }
 }
