@@ -15,7 +15,10 @@ A modern Android file manager built independently with Kotlin, Jetpack Compose a
 - Kotlin built into the Android Gradle Plugin; Compose compiler plugin aligned to Kotlin.
 - Material 3 theme with Android dynamic color support and system light/dark mode.
 - Storage Access Framework folder picker with persisted URI permissions.
-- Restore the last opened folder on relaunch when persisted read/write access is still valid.
+- Direct internal shared-storage browsing on Android 11+ when the user grants All files access.
+- Detection and browsing of mounted SD card and USB storage volumes when All files access is granted.
+- Separate browsing of Argos Files app-private storage.
+- SAF folder selection remains available as the privacy-friendly fallback.
 - Folder browsing through Android's `DocumentFile` API, with folders listed before files.
 - Open files through Android's document/content URI flow with read-grant handling.
 - SAF-based copy, move, rename and delete operations, including recursive folder copying, cancellation cleanup, byte-level progress and safe conflict handling (replace or keep both).
@@ -37,14 +40,14 @@ The initial project configuration targets the stable toolchain available when th
 - Kotlin 2.5.0 (AGP built-in Kotlin)
 - Jetpack Compose BOM 2026.12.00
 - Compose Material 3 1.5.0 (managed by the BOM)
-- JDK 17
-- Android compile/target SDK 37
+- JDK 25 (CI runtime)
+- Android compile/target SDK 36
 
 The versions are centralized in `gradle/libs.versions.toml`. Keep plugin, Gradle, Kotlin, Compose compiler and Android SDK compatibility verified when upgrading.
 
 ## Build locally
 
-Install JDK 17 and Android SDK 37. The committed Gradle Wrapper downloads the pinned Gradle 9.9.4 distribution automatically.
+Install JDK 25 and Android SDK 36. The committed Gradle Wrapper downloads the pinned Gradle 9.8.1 distribution automatically.
 
 ```bash
 ./gradlew :app:assembleDebug
@@ -74,6 +77,12 @@ All workflows are manual (`workflow_dispatch`):
 3. **Dependency Audit** — exports the runtime dependency inventory only.
 
 Do not add APK-producing tasks to the quality or audit workflows.
+
+## Storage permission and distribution
+
+On Android 11 and newer, direct browsing of shared internal storage and mounted removable volumes uses Android's special All files access permission. Argos Files explains the request in its storage chooser and sends the user to the system settings screen; the user must grant it manually. Android still restricts access to other apps' private `Android/data` and `Android/obb` directories.
+
+Google Play treats `MANAGE_EXTERNAL_STORAGE` as a restricted, high-risk permission. File managers are an eligible core-function category, but Play Console declaration and approval are required before publishing with this permission. If that approval is not obtained, retain the SAF workflow and remove the permission from the Play-distributed manifest variant.
 
 ## Reference and licensing policy
 
