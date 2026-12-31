@@ -36,6 +36,23 @@ class ZipArchivePathTest {
         listOf("folder\\secret.txt", "folder//secret.txt", "bad\u0000name.txt", "folder/").dropLast(1).forEach(::assertUnsafe)
     }
 
+    @Test
+    fun selectingDirectoryIncludesItsChildrenButNotSiblingNames() {
+        val selected = setOf("Photos/")
+        assertEquals(true, isArchiveEntrySelected("Photos/", selected))
+        assertEquals(true, isArchiveEntrySelected("Photos/2026/image.jpg", selected))
+        assertEquals(false, isArchiveEntrySelected("Photos-old/image.jpg", selected))
+        assertEquals(false, isArchiveEntrySelected("Documents/report.pdf", selected))
+    }
+
+    @Test
+    fun selectingFileIncludesOnlyThatFile() {
+        val selected = setOf("Documents/report.pdf")
+        assertEquals(true, isArchiveEntrySelected("Documents/report.pdf", selected))
+        assertEquals(false, isArchiveEntrySelected("Documents/other.pdf", selected))
+        assertEquals(false, isArchiveEntrySelected("Documents/report.pdf/child", selected))
+    }
+
     private fun assertUnsafe(path: String) {
         try {
             normalizeArchiveEntryPath(path)
