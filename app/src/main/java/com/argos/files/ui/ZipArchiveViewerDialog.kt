@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import com.argos.files.data.ZipArchiveEntryInfo
 import com.argos.files.data.ZipArchiveOperations
+import com.argos.files.data.expandSelectedArchiveEntryIndices
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,13 +21,13 @@ internal fun ZipArchiveViewerDialog(
     resolver: ContentResolver,
     archive: DocumentFile,
     onDismiss: () -> Unit,
-    onExtractSelected: (Set<String>) -> Unit,
-    onExtractAndOpen: (String) -> Unit
+    onExtractSelected: (Set<Int>) -> Unit,
+    onExtractAndOpen: (Int) -> Unit
 ) {
     var entries by remember(archive.uri) { mutableStateOf<List<ZipArchiveEntryInfo>>(emptyList()) }
     var loading by remember(archive.uri) { mutableStateOf(true) }
     var error by remember(archive.uri) { mutableStateOf<String?>(null) }
-    var selectedNames by remember(archive.uri) { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedIndices by remember(archive.uri) { mutableStateOf<Set<Int>>(emptySet()) }
     LaunchedEffect(archive.uri) {
         try {
             entries = withContext(Dispatchers.IO) {
@@ -50,17 +51,17 @@ internal fun ZipArchiveViewerDialog(
                     else -> {
                         Text(entries.size.toString() + " entries", style = MaterialTheme.typography.labelMedium)
                         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
-                            itemsIndexed(entries, key = { index, entry -> "$index:${entry.name}" }) { _, entry ->
+                            itemsIndexed(entries, key = { _, entry -> entry.index }) { _, entry ->
                                 Row(
                                     Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                                 ) {
                                     Checkbox(
-                                        checked = entry.name in selectedNames,
+                                        checked = entry.index in selectedIndices,
                                         onCheckedChange = { checked ->
-                                            selectedNames = if (checked) selectedNames + entry.name
-                                            else selectedNames - entry.name
+                                            selectedIndices = if (checked) selectedIndices + entry.index
+                                            else selectedIndices - entry.index
                                         }
                                     )
                                     Column(Modifier.weight(1f)) {
@@ -79,18 +80,18 @@ internal fun ZipArchiveViewerDialog(
             }
         }, confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val singleFile = entries.firstOrNull { it.name in selectedNames && !it.isDirectory }
-                    ?.takeIf { selectedNames.size == 1 }
+                val singleFile = entries.firstOrNull { it.index in selectedIndices && !it.isDirectory }
+                    ?.takeIf { selectedIndices.size == 1 }
                 if (singleFile != null) {
                     TextButton(
                         enabled = !loading && error == null,
-                        onClick = { onExtractAndOpen(singleFile.name) }
+                        onClick = { onExtractAndOpen(singleFile.index) }
                     ) { Text("Extract & open") }
                 }
                 TextButton(
-                    enabled = selectedNames.isNotEmpty() && !loading && error == null,
-                    onClick = { onExtractSelected(selectedNames) }
-                ) { Text("Extract selected (${selectedNames.size})") }
+                    enabled = selectedIndices.isNotEmpty() && !loading && error == null,
+                    onClick = { onExtractSelected(expandSelectedArchiveEntryIndices(entries, selectedIndices)) }
+                ) { Text("Extract selected (${selectedIndices.size})") }
                 TextButton(onClick = onDismiss) { Text("Close") }
             }
         })
