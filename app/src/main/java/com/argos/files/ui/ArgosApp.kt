@@ -525,6 +525,50 @@ fun ArgosApp() {
         }
     }
 
+    fun executeExtractSelected(archive: DocumentFile, selectedEntries: Set<String>) {
+        val destination = currentFolder ?: return
+        if (selectedEntries.isEmpty()) return
+        archiveViewerFile = null
+        scope.launch {
+            isWorking = true
+            transferJob = currentCoroutineContext()[Job]
+            transferProgress = "Extracting selected entries…"
+            transferProgressFraction = 0f
+            transferIndeterminate = true
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    ZipArchiveOperations.extractArchive(
+                        context.contentResolver,
+                        archive,
+                        destination,
+                        selectedEntries = selectedEntries
+                    ) { copied, _ ->
+                        scope.launch {
+                            if (isWorking) transferProgress = "Extracting · ${formatBytes(copied)}"
+                        }
+                    }
+                }
+            }
+            withContext(NonCancellable) {
+                transferJob = null
+                transferProgress = ""
+                transferProgressFraction = 0f
+                transferIndeterminate = true
+                isWorking = false
+                result.onSuccess { count ->
+                    snackbarHostState.showSnackbar("Extracted $count selected entries.")
+                    refreshFolder()
+                }.onFailure { error ->
+                    snackbarHostState.showSnackbar(
+                        if (error is CancellationException) "Extraction cancelled."
+                        else error.message ?: "Unable to extract selected entries."
+                    )
+                    refreshFolder()
+                }
+            }
+        }
+    }
+
     fun startArchive(sources: List<DocumentFile>) {
         if (sources.isEmpty()) return
         archiveSources = sources
@@ -621,7 +665,12 @@ fun ArgosApp() {
     }
 
     archiveViewerFile?.let { archive ->
-        ZipArchiveViewerDialog(context.contentResolver, archive) { archiveViewerFile = null }
+        ZipArchiveViewerDialog(
+            resolver = context.contentResolver,
+            archive = archive,
+            onDismiss = { archiveViewerFile = null },
+            onExtractSelected = { selected -> executeExtractSelected(archive, selected) }
+        )
     }
 
     if (showStorageLocationsDialog) {
