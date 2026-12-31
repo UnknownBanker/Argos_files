@@ -45,7 +45,11 @@ internal object ZipArchiveOperations {
             ?: error("Unable to create the ZIP archive.")
 
         try {
-            val totalBytes = sources.sumOfSaturated { calculateTotalBytes(it, archive.uri) }
+            var totalBytes = 0L
+            for (source in sources) {
+                currentCoroutineContext().ensureActive()
+                totalBytes = saturatedAdd(totalBytes, calculateTotalBytes(source, archive.uri))
+            }
             var copiedBytes = 0L
             var lastReportedBytes = 0L
             onProgress(0L, totalBytes)
@@ -196,10 +200,25 @@ internal object ZipArchiveOperations {
     }
 
     private fun findOrCreateDirectory(parent: DocumentFile, requestedName: String): DocumentFile {
-        val existing = parent.listFiles().firstOrNull { it.name.equals(requestedName, ignoreCase = true) }
+        val children = parent.listFiles()
+        val existing = children.firstOrNull { it.name.equals(requestedName, ignoreCase = true) }
         if (existing?.isDirectory == true) return existing
-        val name = if (existing == null) requestedName else uniqueName(parent, requestedName)
-        return parent.createDirectory(name) ?: throw IOException("Unable to create folder: $name")
+        if (existing == null) {
+            return parent.createDirectory(requestedName)
+                ?: throw IOException("Unable to create folder: $requestedName")
+        }
+
+        var index = 1
+        while (true) {
+            val candidate = "$requestedName (Copy $index)"
+            val collision = children.firstOrNull { it.name.equals(candidate, ignoreCase = true) }
+            if (collision?.isDirectory == true) return collision
+            if (collision == null) {
+                return parent.createDirectory(candidate)
+                    ?: throw IOException("Unable to create folder: $candidate")
+            }
+            index++
+        }
     }
 
     private fun uniqueName(parent: DocumentFile, requestedName: String): String {
@@ -247,12 +266,6 @@ internal object ZipArchiveOperations {
 
     private fun saturatedAdd(left: Long, right: Long): Long =
         if (right > 0L && Long.MAX_VALUE - left < right) Long.MAX_VALUE else left + right
-
-    private inline fun <T> Iterable<T>.sumOfSaturated(selector: (T) -> Long): Long {
-        var total = 0L
-        for (item in this) total = saturatedAdd(total, selector(item))
-        return total
-    }
 
     private const val PROGRESS_INTERVAL = 256 * 1024L
 }
