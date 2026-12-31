@@ -525,7 +525,7 @@ fun ArgosApp() {
         }
     }
 
-    fun executeExtractSelected(archive: DocumentFile, selectedEntries: Set<String>) {
+    fun executeExtractSelected(archive: DocumentFile, selectedEntries: Set<String>, openAfterExtract: String? = null) {
         val destination = currentFolder ?: return
         if (selectedEntries.isEmpty()) return
         archiveViewerFile = null
@@ -558,6 +558,14 @@ fun ArgosApp() {
                 result.onSuccess { count ->
                     snackbarHostState.showSnackbar("Extracted $count selected entries.")
                     refreshFolder()
+                    if (openAfterExtract != null) {
+                        var extracted: DocumentFile? = destination
+                        openAfterExtract.split('/').filter { it.isNotEmpty() }.forEach { segment ->
+                            extracted = extracted?.findFile(segment)
+                        }
+                        extracted?.takeIf { !it.isDirectory }?.let { openFile(it) }
+                            ?: snackbarHostState.showSnackbar("File extracted, but could not be located to open.")
+                    }
                 }.onFailure { error ->
                     snackbarHostState.showSnackbar(
                         if (error is CancellationException) "Extraction cancelled."
@@ -669,7 +677,10 @@ fun ArgosApp() {
             resolver = context.contentResolver,
             archive = archive,
             onDismiss = { archiveViewerFile = null },
-            onExtractSelected = { selected -> executeExtractSelected(archive, selected) }
+            onExtractSelected = { selected -> executeExtractSelected(archive, selected) },
+            onExtractAndOpen = { entryName ->
+                executeExtractSelected(archive, setOf(entryName), openAfterExtract = entryName)
+            }
         )
     }
 
