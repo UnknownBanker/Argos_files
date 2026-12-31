@@ -11,10 +11,13 @@ import java.io.File
 internal data class StorageLocation(val name: String, val root: File, val isPrimary: Boolean, val isRemovable: Boolean)
 
 internal object StorageAccessManager {
+    @Suppress("NewApi")
     fun hasAllFilesAccess(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+    @Suppress("DEPRECATION")
     fun primarySharedStorageRoot(): File = Environment.getExternalStorageDirectory()
     fun appPrivateRoot(context: Context): File = context.filesDir
 
+    @Suppress("NewApi")
     fun availableSharedVolumes(context: Context): List<StorageLocation> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !hasAllFilesAccess()) return emptyList()
         val manager = context.getSystemService(StorageManager::class.java) ?: return emptyList()
