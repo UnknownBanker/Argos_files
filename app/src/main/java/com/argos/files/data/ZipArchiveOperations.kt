@@ -113,9 +113,13 @@ internal object ZipArchiveOperations {
         resolver: ContentResolver,
         archive: DocumentFile,
         destination: DocumentFile,
+        selectedEntries: Set<String>? = null,
         onProgress: (copiedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
     ): Int {
         require(!archive.isDirectory) { "Select a ZIP file." }
+        require(selectedEntries == null || selectedEntries.isNotEmpty()) {
+            "Select at least one archive entry."
+        }
         require(destination.isDirectory && destination.canWrite()) {
             "The selected destination is not writable."
         }
@@ -130,13 +134,22 @@ internal object ZipArchiveOperations {
                 currentCoroutineContext().ensureActive()
                 val entry = zip.nextEntry ?: break
                 val safePath = normalizeArchiveEntryPath(entry.name)
+                val isDirectoryEntry = entry.isDirectory || safePath.endsWith("/")
+                val selected = selectedEntries == null || selectedEntries.any { selectedPath ->
+                    safePath == selectedPath ||
+                        (selectedPath.endsWith("/") && safePath.startsWith(selectedPath))
+                }
+                if (!selected) {
+                    zip.closeEntry()
+                    continue
+                }
                 val segments = safePath.removeSuffix("/").split('/')
                 var parent = destination
                 for (directoryName in segments.dropLast(1)) {
                     parent = findOrCreateDirectory(parent, directoryName)
                 }
                 val leaf = segments.last()
-                if (entry.isDirectory || safePath.endsWith("/")) {
+                if (isDirectoryEntry) {
                     findOrCreateDirectory(parent, leaf)
                     extractedEntries++
                 } else {
