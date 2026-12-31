@@ -348,7 +348,7 @@ internal fun expandSelectedArchiveEntryIndices(
         .filter { it.index in selectedIndices && it.isDirectory }
         .map { it.name }
     return entries.asSequence()
-        .filter { entry -> entry.index in selectedIndices || selectedDirectories.any(entry.name::startsWith) }
+        .filter { entry -> entry.index in selectedIndices || selectedDirectories.any { directory -> entry.name.startsWith(directory) } }
         .map { it.index }
         .toSet()
 }
