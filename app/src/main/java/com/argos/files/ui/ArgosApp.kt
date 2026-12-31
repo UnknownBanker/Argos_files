@@ -1170,7 +1170,9 @@ fun ArgosApp() {
                                     menuFile = null
                                     dialogFile = file
                                     dialogAction = "delete"
-                                }
+                                },
+                                onArchive = { menuFile = null; startArchive(listOf(file)) },
+                                onExtract = { menuFile = null; executeExtract(file) }
                             )
                         }
                     )
