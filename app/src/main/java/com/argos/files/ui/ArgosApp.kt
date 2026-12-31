@@ -74,6 +74,7 @@ import androidx.compose.material.icons.filled.History
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.argos.files.data.SafFileOperations
 import com.argos.files.data.StorageAccessManager
+import com.argos.files.data.ZipArchiveOperations
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -127,6 +128,9 @@ fun ArgosApp() {
     var detailsFile by remember { mutableStateOf<DocumentFile?>(null) }
     var selectionMode by remember { mutableStateOf(false) }
     var showBatchDeleteDialog by remember { mutableStateOf(false) }
+    var showArchiveDialog by remember { mutableStateOf(false) }
+    var archiveSources by remember { mutableStateOf<List<DocumentFile>>(emptyList()) }
+    var archiveName by remember { mutableStateOf("Archive") }
     var searchQuery by remember { mutableStateOf("") }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var sortOption by remember { mutableStateOf("Name") }
@@ -427,6 +431,111 @@ fun ArgosApp() {
     }
 
 
+    fun executeArchive(sources: List<DocumentFile>, requestedName: String) {
+        val destination = currentFolder ?: return
+        scope.launch {
+            isWorking = true
+            transferJob = currentCoroutineContext()[Job]
+            transferProgress = "Creating ZIP archive…"
+            transferProgressFraction = 0f
+            transferIndeterminate = true
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    ZipArchiveOperations.createArchive(
+                        context.contentResolver,
+                        sources,
+                        destination,
+                        requestedName
+                    ) { copied, total ->
+                        scope.launch {
+                            if (isWorking) {
+                                transferProgress = "Creating ZIP · ${formatBytes(copied)}"
+                                transferIndeterminate = total <= 0L
+                                transferProgressFraction = if (total > 0L) {
+                                    (copied.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
+                                } else 0f
+                            }
+                        }
+                    }
+                }
+            }
+            withContext(NonCancellable) {
+                transferJob = null
+                transferProgress = ""
+                transferProgressFraction = 0f
+                transferIndeterminate = true
+                isWorking = false
+                result.onSuccess { created ->
+                    snackbarHostState.showSnackbar("Created ${created.name ?: "ZIP archive"}.")
+                    refreshFolder()
+                }.onFailure { error ->
+                    snackbarHostState.showSnackbar(
+                        if (error is CancellationException) "Archive creation cancelled."
+                        else error.message ?: "Unable to create ZIP archive."
+                    )
+                    refreshFolder()
+                }
+            }
+        }
+    }
+
+    fun executeExtract(archive: DocumentFile) {
+        val destination = currentFolder ?: return
+        scope.launch {
+            isWorking = true
+            transferJob = currentCoroutineContext()[Job]
+            transferProgress = "Extracting ${archive.name ?: "archive"}…"
+            transferProgressFraction = 0f
+            transferIndeterminate = true
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    ZipArchiveOperations.extractArchive(
+                        context.contentResolver,
+                        archive,
+                        destination
+                    ) { copied, _ ->
+                        scope.launch {
+                            if (isWorking) {
+                                transferProgress = "Extracting · ${formatBytes(copied)}"
+                                transferIndeterminate = true
+                            }
+                        }
+                    }
+                }
+            }
+            withContext(NonCancellable) {
+                transferJob = null
+                transferProgress = ""
+                transferProgressFraction = 0f
+                transferIndeterminate = true
+                isWorking = false
+                result.onSuccess { count ->
+                    snackbarHostState.showSnackbar("Extracted $count archive entries.")
+                    refreshFolder()
+                }.onFailure { error ->
+                    snackbarHostState.showSnackbar(
+                        if (error is CancellationException) "Extraction cancelled."
+                        else error.message ?: "Unable to extract ZIP archive."
+                    )
+                    refreshFolder()
+                }
+            }
+        }
+    }
+
+    fun startArchive(sources: List<DocumentFile>) {
+        if (sources.isEmpty()) return
+        archiveSources = sources
+        archiveName = if (sources.size == 1) {
+            val name = sources.first().name.orEmpty()
+            val dot = name.lastIndexOf('.')
+            if (dot > 0) name.substring(0, dot) else name
+        } else {
+            "Archive"
+        }
+        showArchiveDialog = true
+    }
+
     val folderPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri: Uri? ->
@@ -517,49 +626,6 @@ fun ArgosApp() {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    TextButton(onClick = { openInternalStorage() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Internal shared storage", modifier = Modifier.fillMaxWidth())
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && StorageAccessManager.hasAllFilesAccess()) {
-                        sharedVolumes.filterNot { it.isPrimary }.forEach { location ->
-                            TextButton(onClick = { openDirectStorageFolder(location.root) }, modifier = Modifier.fillMaxWidth()) {
-                                Text((if (location.isRemovable) "Removable · " else "Storage · ") + location.name)
-                            }
-                        }
-                        if (sharedVolumes.none { !it.isPrimary }) {
-                            Text("No mounted SD card or USB storage found.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        Text("SD card and USB root access requires All files access.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        TextButton(onClick = { showStorageLocationsDialog = false; folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Choose SD card or USB folder", modifier = Modifier.fillMaxWidth())
-                        }
-                    }
-                    TextButton(onClick = { openAppPrivateStorage() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Argos Files private storage", modifier = Modifier.fillMaxWidth())
-                    }
-                    TextButton(onClick = { showStorageLocationsDialog = false; folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Choose another folder (SAF)", modifier = Modifier.fillMaxWidth())
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !StorageAccessManager.hasAllFilesAccess()) {
-                        Button(onClick = { requestAllFilesAccess() }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Grant All files access")
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showStorageLocationsDialog = false }) { Text("Close") } }
-        )
-    }
-
-    if (showStorageLocationsDialog) {
-        val sharedVolumes = StorageAccessManager.availableSharedVolumes(context)
-        AlertDialog(
-            onDismissRequest = { showStorageLocationsDialog = false },
-            title = { Text("Storage locations") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     TextButton(onClick = { openInternalStorage() }, modifier = Modifier.fillMaxWidth()) {
                         Text("Internal shared storage", modifier = Modifier.fillMaxWidth())
                     }
@@ -705,6 +771,39 @@ fun ArgosApp() {
         )
     }
 
+    if (showArchiveDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!isWorking) showArchiveDialog = false },
+            title = { Text("Create ZIP archive") },
+            text = {
+                OutlinedTextField(
+                    value = archiveName,
+                    onValueChange = { archiveName = it },
+                    singleLine = true,
+                    label = { Text("Archive name") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = archiveName.isNotBlank() && !isWorking,
+                    onClick = {
+                        val sources = archiveSources
+                        val name = archiveName
+                        showArchiveDialog = false
+                        archiveSources = emptyList()
+                        executeArchive(sources, name)
+                    }
+                ) { Text("Create") }
+            },
+            dismissButton = {
+                TextButton(enabled = !isWorking, onClick = { showArchiveDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
     FileDetailsDialog(file = detailsFile, onDismiss = { detailsFile = null })
 
     if (dialogFile != null) {
@@ -842,6 +941,9 @@ fun ArgosApp() {
                         }
                         IconButton(onClick = { startBatchTransfer("Move") }, enabled = !isWorking) {
                             Icon(Icons.Default.FolderOpen, contentDescription = "Move selected items")
+                        }
+                        IconButton(onClick = { startArchive(children.filter { it.uri.toString() in selectedUris }) }, enabled = !isWorking) {
+                            Icon(Icons.Default.Folder, contentDescription = "Create ZIP archive")
                         }
                         IconButton(onClick = { showBatchDeleteDialog = true }, enabled = !isWorking) {
                             Icon(Icons.Default.Delete, contentDescription = "Delete selected items")
@@ -1026,7 +1128,9 @@ fun ArgosApp() {
                                     menuFile = null
                                     dialogFile = file
                                     dialogAction = "delete"
-                                }
+                                },
+                                onArchive = { menuFile = null; startArchive(listOf(file)) },
+                                onExtract = { menuFile = null; executeExtract(file) }
                             )
                         }
                     )
