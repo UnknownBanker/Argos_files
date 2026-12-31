@@ -1,0 +1,48 @@
+package com.argos.files.ui
+
+import android.content.ContentResolver
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.documentfile.provider.DocumentFile
+import com.argos.files.data.ZipArchiveEntryInfo
+import com.argos.files.data.ZipArchiveOperations
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+@Composable
+internal fun ZipArchiveViewerDialog(resolver: ContentResolver, archive: DocumentFile, onDismiss: () -> Unit) {
+    var entries by remember(archive.uri) { mutableStateOf<List<ZipArchiveEntryInfo>>(emptyList()) }
+    var loading by remember(archive.uri) { mutableStateOf(true) }
+    var error by remember(archive.uri) { mutableStateOf<String?>(null) }
+    LaunchedEffect(archive.uri) {
+        val result = withContext(Dispatchers.IO) { runCatching { ZipArchiveOperations.listArchiveEntries(resolver, archive) } }
+        result.onSuccess { entries = it }.onFailure { error = it.message ?: "Unable to read ZIP archive." }
+        loading = false
+    }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(archive.name ?: "ZIP archive") },
+        text = {
+            Column {
+                when {
+                    loading -> Text("Reading archive…")
+                    error != null -> Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
+                    entries.isEmpty() -> Text("This archive is empty.")
+                    else -> {
+                        Text(entries.size.toString() + " entries", style = MaterialTheme.typography.labelMedium)
+                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                            items(entries, key = { it.name }) { entry ->
+                                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                                    Text((if (entry.isDirectory) "📁 " else "📄 ") + entry.name.trimEnd('/'))
+                                    if (!entry.isDirectory) Text(if (entry.sizeBytes < 0) "Size unavailable" else entry.sizeBytes.toString() + " bytes", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }, confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } })
+}
