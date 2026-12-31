@@ -3,6 +3,9 @@ package com.argos.files.data
 import android.content.ContentResolver
 import android.provider.DocumentsContract
 import android.net.Uri
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -201,8 +204,8 @@ object SafFileOperations {
             return null
         }
         val copied = try {
-            resolver.openInputStream(source.uri)?.use { input ->
-                resolver.openOutputStream(target.uri, "w")?.use { output ->
+            openInput(resolver, source.uri)?.use { input ->
+                openOutput(resolver, target.uri)?.use { output ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                     while (true) {
                         currentCoroutineContext().ensureActive()
@@ -279,6 +282,14 @@ object SafFileOperations {
         }
     }
 }
+
+private fun openInput(resolver: ContentResolver, uri: Uri) =
+    if (uri.scheme == "file") uri.path?.let { FileInputStream(File(it)) }
+    else resolver.openInputStream(uri)
+
+private fun openOutput(resolver: ContentResolver, uri: Uri) =
+    if (uri.scheme == "file") uri.path?.let { FileOutputStream(File(it), false) }
+    else resolver.openOutputStream(uri, "w")
 
 /** Validates and normalizes a user-provided file or folder name. */
 internal fun validateFileName(requestedName: String): String {
