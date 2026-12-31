@@ -40,7 +40,8 @@
 - [ ] Multi-tab navigation.
 
 ## Advanced capabilities
-- [ ] Archive listing, creation and extraction.
+- [x] ZIP archive creation and extraction with collision-safe naming, progress reporting, cancellation cleanup and ZIP Slip path validation (device/integration validation still required).
+- [ ] Archive browsing/listing and encrypted archive support.
 - [ ] Text, image, PDF and APK information viewers.
 - [ ] Storage usage overview.
 - [ ] Optional network storage providers after license/security review.
@@ -49,6 +50,7 @@
 ## Validation and delivery
 - [ ] Complete unit, UI and integration tests.
 - [x] Unit tests for filename normalization and invalid-name rejection.
+- [x] Unit tests for safe ZIP entry paths and traversal rejection.
 - [ ] Security and dependency/license audit.
 - [ ] Accessibility and localization review.
 - [ ] Verify Debug APK workflow on GitHub Actions.
