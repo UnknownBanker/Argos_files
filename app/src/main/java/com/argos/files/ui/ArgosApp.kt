@@ -191,6 +191,7 @@ fun ArgosApp() {
     }
 
     fun toggleBookmark() {
+        if (folderStack.firstOrNull()?.uri?.scheme != "content") return
         val stack = folderStack
         val rootUri = context.getSharedPreferences("argos_files", android.content.Context.MODE_PRIVATE)
             .getString("last_opened_tree_uri", null) ?: return
@@ -786,7 +787,7 @@ fun ArgosApp() {
                     }
                 },
                 actions = {
-                    if (currentFolder != null) {
+                    if (currentFolder != null && folderStack.firstOrNull()?.uri?.scheme == "content") {
                         IconButton(onClick = { toggleBookmark() }, enabled = !isWorking) {
                             Icon(
                                 Icons.Default.Star,
