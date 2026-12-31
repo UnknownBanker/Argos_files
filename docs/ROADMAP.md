@@ -42,6 +42,7 @@
 ## Advanced capabilities
 - [x] ZIP archive creation and extraction with collision-safe naming, progress reporting, cancellation cleanup and ZIP Slip path validation (device/integration validation still required).
 - [x] In-app ZIP archive entry listing with streamed uncompressed-size calculation (device/integration validation still required).
+- [x] Selective ZIP extraction for files/folders and extract-and-open for individual files (device/integration validation still required).
 - [ ] Encrypted archive support.
 - [ ] Text, image, PDF and APK information viewers.
 - [x] Storage usage overview for mounted shared-storage volumes using Android filesystem capacity data (device validation still required).
@@ -51,7 +52,7 @@
 ## Validation and delivery
 - [ ] Complete unit, UI and integration tests.
 - [x] Unit tests for filename normalization and invalid-name rejection.
-- [x] Unit tests for safe ZIP entry paths and traversal rejection.
+- [x] Unit tests for safe ZIP entry paths, traversal rejection and selected-entry matching.
 - [ ] Security and dependency/license audit.
 - [ ] Accessibility and localization review.
 - [ ] Verify Debug APK workflow on GitHub Actions.
