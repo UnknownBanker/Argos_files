@@ -41,7 +41,8 @@
 
 ## Advanced capabilities
 - [x] ZIP archive creation and extraction with collision-safe naming, progress reporting, cancellation cleanup and ZIP Slip path validation (device/integration validation still required).
-- [ ] Archive browsing/listing and encrypted archive support.
+- [x] In-app ZIP archive entry listing with streamed uncompressed-size calculation (device/integration validation still required).
+- [ ] Encrypted archive support.
 - [ ] Text, image, PDF and APK information viewers.
 - [x] Storage usage overview for mounted shared-storage volumes using Android filesystem capacity data (device validation still required).
 - [ ] Optional network storage providers after license/security review.
