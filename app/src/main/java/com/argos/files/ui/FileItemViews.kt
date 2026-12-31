@@ -162,6 +162,7 @@ internal fun FileItemActionButton(
     onMove: () -> Unit,
     onDelete: () -> Unit,
     onArchive: () -> Unit,
+    onBrowseArchive: () -> Unit,
     onExtract: () -> Unit
 ) {
     androidx.compose.foundation.layout.Box {
@@ -179,6 +180,7 @@ internal fun FileItemActionButton(
             onMove = onMove,
             onDelete = onDelete,
             onArchive = onArchive,
+            onBrowseArchive = onBrowseArchive,
             onExtract = onExtract
         )
     }
