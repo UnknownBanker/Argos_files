@@ -37,20 +37,23 @@ class ZipArchivePathTest {
     }
 
     @Test
-    fun selectingDirectoryIncludesItsChildrenButNotSiblingNames() {
-        val selected = setOf("Photos/")
-        assertEquals(true, isArchiveEntrySelected("Photos/", selected))
-        assertEquals(true, isArchiveEntrySelected("Photos/2026/image.jpg", selected))
-        assertEquals(false, isArchiveEntrySelected("Photos-old/image.jpg", selected))
-        assertEquals(false, isArchiveEntrySelected("Documents/report.pdf", selected))
+    fun selectingDirectoryExpandsToItsChildrenButNotSimilarSiblingNames() {
+        val entries = listOf(
+            ZipArchiveEntryInfo(0, "Photos/", true, 0),
+            ZipArchiveEntryInfo(1, "Photos/2026/image.jpg", false, 10),
+            ZipArchiveEntryInfo(2, "Photos-old/image.jpg", false, 10),
+            ZipArchiveEntryInfo(3, "Documents/report.pdf", false, 10)
+        )
+        assertEquals(setOf(0, 1), expandSelectedArchiveEntryIndices(entries, setOf(0)))
     }
 
     @Test
-    fun selectingFileIncludesOnlyThatFile() {
-        val selected = setOf("Documents/report.pdf")
-        assertEquals(true, isArchiveEntrySelected("Documents/report.pdf", selected))
-        assertEquals(false, isArchiveEntrySelected("Documents/other.pdf", selected))
-        assertEquals(false, isArchiveEntrySelected("Documents/report.pdf/child", selected))
+    fun duplicateEntryNamesRemainIndividuallySelectable() {
+        val entries = listOf(
+            ZipArchiveEntryInfo(0, "report.pdf", false, 10),
+            ZipArchiveEntryInfo(1, "report.pdf", false, 20)
+        )
+        assertEquals(setOf(1), expandSelectedArchiveEntryIndices(entries, setOf(1)))
     }
 
     private fun assertUnsafe(path: String) {
