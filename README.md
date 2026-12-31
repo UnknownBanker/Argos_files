@@ -25,7 +25,7 @@ A modern Android file manager built independently with Kotlin, Jetpack Compose a
 - File/folder details and file sharing through Android Sharesheet.
 - Multi-select with select-all, confirmed batch deletion and multi-file sharing.
 - Search the current folder by file name or MIME type.
-- Create ZIP archives from selected files/folders, browse ZIP entry names and uncompressed sizes in-app, and extract ZIP files with collision-safe names and ZIP Slip path validation.
+- Create ZIP archives from selected files/folders, browse ZIP entry names and uncompressed sizes in-app, extract selected entries (including whole selected folders), and extract-and-open an individual file; extraction uses collision-safe names and ZIP Slip path validation.
 - View used, free and total capacity for mounted shared-storage volumes.
 - Folder loading indicator and user-facing read/open error messages.
 - Version catalog for centralized dependency management.
@@ -92,4 +92,4 @@ Material Files and Amaze File Manager are GPL-3.0 projects. They are used only a
 
 ## Development status
 
-This repository contains an evolving application foundation, not a feature-complete file manager. ZIP archive creation and extraction are implemented but still require device/integration validation. Encrypted archive support, cross-folder search, tabs, network storage, root access and advanced file viewers remain planned work. In-app ZIP listing is implemented but still requires device/integration validation.
+This repository contains an evolving application foundation, not a feature-complete file manager. ZIP archive creation and extraction are implemented but still require device/integration validation. Encrypted archive support, cross-folder search, tabs, network storage, root access and advanced file viewers remain planned work. In-app ZIP listing and selected-entry extraction are implemented but still require device/integration validation.
