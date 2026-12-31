@@ -36,7 +36,19 @@ internal object ZipArchiveOperations {
                 currentCoroutineContext().ensureActive()
                 val entry = stream.nextEntry ?: break
                 val safeName = normalizeArchiveEntryPath(entry.name)
-                entries += ZipArchiveEntryInfo(safeName, entry.isDirectory || safeName.endsWith("/"), entry.size)
+                var entrySize = 0L
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val count = stream.read(buffer)
+                    if (count < 0) break
+                    entrySize = saturatedAdd(entrySize, count.toLong())
+                }
+                entries += ZipArchiveEntryInfo(
+                    safeName,
+                    entry.isDirectory || safeName.endsWith("/"),
+                    if (entry.isDirectory || safeName.endsWith("/")) 0L else entrySize
+                )
                 stream.closeEntry()
             }
         }
