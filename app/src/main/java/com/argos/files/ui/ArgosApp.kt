@@ -512,6 +512,11 @@ fun ArgosApp() {
             title = { Text("Storage locations") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "To manage files across shared storage, Android requires special access. You can still choose an individual folder with the system folder picker.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     TextButton(onClick = { openInternalStorage() }, modifier = Modifier.fillMaxWidth()) {
                         Text("Internal shared storage", modifier = Modifier.fillMaxWidth())
                     }
