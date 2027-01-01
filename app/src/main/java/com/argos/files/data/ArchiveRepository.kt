@@ -64,6 +64,7 @@ class ArchiveRepository private constructor(
                     completedBytes = addToZip(zip, source, source.name, completedBytes, totalBytes, onProgress)
                 }
             }
+            onProgress(totalBytes, totalBytes)
         } catch (error: Exception) {
             archive.delete()
             throw error
@@ -162,7 +163,15 @@ class ArchiveRepository private constructor(
         require(!destination.exists()) { "The extraction folder already exists." }
         check(destination.mkdir()) { "Could not create the extraction folder." }
         return try {
-            val totalBytes = treeSizeBytes(source).coerceAtLeast(1L)
+            val totalBytes = ZipFile(source).use { zip ->
+                val entries = zip.entries()
+                var expanded = 0L
+                while (entries.hasMoreElements()) {
+                    val size = entries.nextElement().size
+                    if (size > 0) expanded += size
+                }
+                expanded
+            }.coerceAtLeast(1L)
             onProgress(0L, totalBytes)
             extract(source, destination, onProgress, totalBytes)
             destination
@@ -180,7 +189,7 @@ class ArchiveRepository private constructor(
     ) {
         val destinationRoot = destination.canonicalFile
         var entryCount = 0
-        var totalBytes = 0L
+        var extractedBytes = 0L
         ZipInputStream(BufferedInputStream(FileInputStream(archive))).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
@@ -201,16 +210,17 @@ class ArchiveRepository private constructor(
                         while (true) {
                             val count = zip.read(buffer)
                             if (count < 0) break
-                            totalBytes += count
-                            require(totalBytes <= MAX_UNCOMPRESSED_BYTES) { "The archive is too large to extract." }
+                            extractedBytes += count
+                            require(extractedBytes <= MAX_UNCOMPRESSED_BYTES) { "The archive is too large to extract." }
                             target.write(buffer, 0, count)
-                            onProgress(totalBytes.coerceAtMost(totalBytes), totalBytes)
+                            onProgress(extractedBytes.coerceAtMost(totalBytes), totalBytes)
                         }
                     }
                 }
                 zip.closeEntry()
             }
         }
+        onProgress(totalBytes, totalBytes)
     }
 
     private fun treeSizeBytes(file: File): Long {
