@@ -16,7 +16,7 @@ class LocalFileRepositoryTest {
     @Before
     fun setUp() {
         root = Files.createTempDirectory("argos-files-test").toFile()
-        repository = LocalFileRepository { root }
+        repository = LocalFileRepository(rootProvider = { root })
     }
 
     @After
