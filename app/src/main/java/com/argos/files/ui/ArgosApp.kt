@@ -61,6 +61,8 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -233,6 +235,7 @@ private fun BrowseScreen(
     onMenuClick: () -> Unit = {}
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    val searchFocusRequester = remember { FocusRequester() }
     if (destination != "Recent") {
         DestinationScreen(modifier, destination) { onDestinationChange("Recent") }
         return
@@ -249,7 +252,7 @@ private fun BrowseScreen(
             ) {
                 IconButton(onClick = onMenuClick) { Icon(Icons.Default.Menu, contentDescription = "Open menu", tint = Ink) }
                 Text("Browse", color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                IconButton(onClick = { }) { Icon(Icons.Default.Search, contentDescription = "Search", tint = Ink) }
+                IconButton(onClick = { searchFocusRequester.requestFocus() }) { Icon(Icons.Default.Search, contentDescription = "Search", tint = Ink) }
                 IconButton(onClick = { }) { Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = Ink) }
             }
         }
@@ -273,7 +276,7 @@ private fun BrowseScreen(
                             onValueChange = { searchQuery = it },
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(color = Ink),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().focusRequester(searchFocusRequester)
                         )
                     }
                     if (searchQuery.isNotEmpty()) {
