@@ -1297,7 +1297,12 @@ fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                         Text(if (visibleChildren.all { it.uri.toString() in selectedUris }) "Deselect all" else "Select all")
                     }
                 } else {
-                    Text("${children.size} item", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val itemCountLabel = if (searchQuery.isBlank()) {
+                        "${children.size} ${if (children.size == 1) "item" else "items"}"
+                    } else {
+                        "${visibleChildren.size} results"
+                    }
+                    Text(itemCountLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (currentFolder != null) {
