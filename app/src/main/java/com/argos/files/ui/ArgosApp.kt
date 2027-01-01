@@ -105,6 +105,9 @@ import com.argos.files.data.BookmarksRepository
 import com.argos.files.data.FileCategory
 import com.argos.files.data.FileEntry
 import com.argos.files.data.LocalFileRepository
+import com.argos.files.data.MediaEntry
+import com.argos.files.data.MediaKind
+import com.argos.files.data.MediaStoreRepository
 import com.argos.files.data.RecentFilesRepository
 import com.argos.files.data.StorageLocationRepository
 import kotlinx.coroutines.Dispatchers
@@ -127,8 +130,14 @@ private enum class MainTab { CLEAN, BROWSE, SHARE }
 fun ArgosApp() {
     val context = LocalContext.current
     val repository = remember { LocalFileRepository() }
+    val mediaRepository = remember(context) { MediaStoreRepository(context) }
     var hasAccess by remember { mutableStateOf(hasStorageAccess(context)) }
     var permissionCheck by remember { mutableStateOf(0) }
+    var mediaPermissionCheck by remember { mutableStateOf(0) }
+
+    val mediaPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { mediaPermissionCheck++ }
 
     val settingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -160,7 +169,15 @@ fun ArgosApp() {
     }
 
     if (!hasAccess) {
-        PermissionScreen(onRequest = ::requestStorageAccess)
+        MediaOnlyScreen(
+            repository = mediaRepository,
+            permissionCheck = mediaPermissionCheck,
+            onRequestMedia = { kind ->
+                val permissions = com.argos.files.data.MediaPermissionPolicy.requiredPermissions(kind, Build.VERSION.SDK_INT).toTypedArray()
+                mediaPermissionLauncher.launch(permissions)
+            },
+            onRequestStorageAccess = ::requestStorageAccess
+        )
         return
     }
 
@@ -214,6 +231,103 @@ private fun PermissionScreen(onRequest: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(top = 24.dp).height(52.dp)
             ) {
                 Text("Grant access")
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaOnlyScreen(
+    repository: MediaStoreRepository,
+    permissionCheck: Int,
+    onRequestMedia: (MediaKind) -> Unit,
+    onRequestStorageAccess: () -> Unit
+) {
+    val context = LocalContext.current
+    var selectedKind by remember { mutableStateOf(MediaKind.IMAGE) }
+    var entries by remember { mutableStateOf<List<MediaEntry>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val hasPermission = repository.hasAccess(selectedKind)
+
+    LaunchedEffect(selectedKind, permissionCheck) {
+        loading = true
+        error = null
+        val result = withContext(Dispatchers.IO) {
+            runCatching { if (repository.hasAccess(selectedKind)) repository.query(selectedKind) else emptyList() }
+        }
+        entries = result.getOrDefault(emptyList())
+        error = result.exceptionOrNull()?.message
+        loading = false
+    }
+
+    Scaffold(
+        containerColor = Color.White,
+        bottomBar = {
+            NavigationBar(containerColor = Color.White) {
+                NavigationBarItem(selected = selectedKind == MediaKind.IMAGE, onClick = { selectedKind = MediaKind.IMAGE }, icon = { Icon(Icons.Default.Image, null) }, label = { Text("Images") })
+                NavigationBarItem(selected = selectedKind == MediaKind.VIDEO, onClick = { selectedKind = MediaKind.VIDEO }, icon = { Icon(Icons.Default.VideoFile, null) }, label = { Text("Videos") })
+                NavigationBarItem(selected = selectedKind == MediaKind.AUDIO, onClick = { selectedKind = MediaKind.AUDIO }, icon = { Icon(Icons.Default.AudioFile, null) }, label = { Text("Audio") })
+            }
+        }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 16.dp)) {
+            Text("Argos Files", color = Ink, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("Media library", color = Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+            Surface(color = SurfaceTone, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 14.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Browse shared media without enabling All files access.", color = Ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Text("Only the selected media category is requested. Full folder management remains optional.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    androidx.compose.material3.Button(onClick = onRequestStorageAccess, modifier = Modifier.fillMaxWidth()) {
+                        Text("Enable full file management")
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    when (selectedKind) { MediaKind.IMAGE -> "Images"; MediaKind.VIDEO -> "Videos"; MediaKind.AUDIO -> "Audio" },
+                    color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                Text("${entries.size}", color = Muted, style = MaterialTheme.typography.labelLarge)
+            }
+            when {
+                !hasPermission -> {
+                    Spacer(Modifier.height(18.dp))
+                    Text("Allow access to ${selectedKind.name.lowercase()} to see media on this device.", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    androidx.compose.material3.Button(onClick = { onRequestMedia(selectedKind) }, modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                        Text("Allow ${selectedKind.name.lowercase()} access")
+                    }
+                }
+                loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
+                error != null -> Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 16.dp))
+                entries.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("No media found in this category.", color = Muted) }
+                else -> LazyColumn(modifier = Modifier.fillMaxSize().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(entries, key = { "${it.kind.name}:${it.id}" }) { entry ->
+                        Surface(
+                            color = SurfaceTone, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().clickable {
+                                runCatching {
+                                    val mime = entry.mimeType ?: when (entry.kind) {
+                                        MediaKind.IMAGE -> "image/*"; MediaKind.VIDEO -> "video/*"; MediaKind.AUDIO -> "audio/*"
+                                    }
+                                    val intent = Intent(Intent.ACTION_VIEW).setDataAndType(entry.uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    context.startActivity(Intent.createChooser(intent, "Open media"))
+                                }.onFailure { Toast.makeText(context, "No app can open this media", Toast.LENGTH_SHORT).show() }
+                            }
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    when (entry.kind) { MediaKind.IMAGE -> Icons.Default.Image; MediaKind.VIDEO -> Icons.Default.VideoFile; MediaKind.AUDIO -> Icons.Default.AudioFile },
+                                    contentDescription = null, tint = Blue, modifier = Modifier.size(28.dp)
+                                )
+                                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                    Text(entry.displayName, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${formatBytes(entry.sizeBytes)} · ${formatDate(entry.modifiedAtMillis)}", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
