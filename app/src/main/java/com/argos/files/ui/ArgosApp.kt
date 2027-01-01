@@ -666,7 +666,6 @@ fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
         selectedUris.clear()
         selectionMode = false
         searchQuery = ""
-        showStorageLocationsDialog = false
     }
 
     val allFilesAccessLauncher = rememberLauncherForActivityResult(
@@ -728,13 +727,6 @@ fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                     }
                     androidx.compose.material3.HorizontalDivider()
                     Text("STORAGE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    TextButton(
-                        onClick = {
-                            showSettingsDialog = false
-                            showStorageLocationsDialog = true
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Storage locations", modifier = Modifier.fillMaxWidth()) }
                     TextButton(
                         onClick = {
                             showSettingsDialog = false
