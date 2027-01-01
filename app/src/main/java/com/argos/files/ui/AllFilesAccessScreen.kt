@@ -45,12 +45,12 @@ fun AllFilesAccessScreen(
         modifier = modifier.padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("संपूर्ण स्टोरेज प्रवेश")
+        Text("Full storage access")
         Text(
-            "हा पर्यायी प्रवेश डिव्हाइसवरील शेअर्ड स्टोरेजमधील फाइल्स व्यवस्थापित करण्यासाठी आहे. " +
-                "यासाठी Android ची विशेष परवानगी आवश्यक आहे. परवानगी न दिल्यास Argos Files SAF फोल्डर निवड वापरून काम करत राहील."
+            "This optional access lets you manage files in shared storage on your device. " +
+                "Android requires special permission for this. If you do not grant it, Argos Files will continue to work with the SAF folder picker."
         )
-        if (unavailable) Text("या डिव्हाइसवर परवानगी सेटिंग उघडता आली नाही. SAF वापरून पुढे जा.")
+        if (unavailable) Text("Permission settings could not be opened on this device. Continue with SAF.")
         Button(
             onClick = {
                 if (granted) {
@@ -68,9 +68,9 @@ fun AllFilesAccessScreen(
                 }
             },
             modifier = Modifier.fillMaxWidth()
-        ) { Text(if (granted) "परवानगी उपलब्ध" else "सिस्टम सेटिंग्ज उघडा") }
+        ) { Text(if (granted) "Permission granted" else "Open system settings") }
         Button(onClick = onContinueWithSaf, modifier = Modifier.fillMaxWidth()) {
-            Text("SAF वापरून पुढे जा")
+            Text("Continue with SAF")
         }
     }
 }
