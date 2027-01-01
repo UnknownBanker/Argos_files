@@ -94,13 +94,13 @@ private enum class FileSort { NAME, MODIFIED, SIZE }
 fun ArgosApp() {
     val context = LocalContext.current
     val repository = remember { LocalFileRepository() }
-    var hasAccess by remember { mutableStateOf(hasStorageAccess()) }
+    var hasAccess by remember { mutableStateOf(hasStorageAccess(context)) }
     var permissionCheck by remember { mutableStateOf(0) }
 
     val settingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        hasAccess = hasStorageAccess()
+        hasAccess = hasStorageAccess(context)
         permissionCheck++
     }
     val legacyPermissionLauncher = rememberLauncherForActivityResult(
@@ -134,8 +134,7 @@ fun ArgosApp() {
     FileBrowser(repository = repository, permissionCheck = permissionCheck)
 }
 
-private fun hasStorageAccess(): Boolean {
-    val context = ArgosPermissionContext.current ?: return false
+private fun hasStorageAccess(context: android.content.Context): Boolean {
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         Environment.isExternalStorageManager()
     } else {
@@ -144,14 +143,8 @@ private fun hasStorageAccess(): Boolean {
     }
 }
 
-private object ArgosPermissionContext {
-    var current: android.content.Context? = null
-}
-
 @Composable
 private fun PermissionScreen(onRequest: () -> Unit) {
-    val context = LocalContext.current
-    ArgosPermissionContext.current = context
     Surface(color = Color.White, modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp),
