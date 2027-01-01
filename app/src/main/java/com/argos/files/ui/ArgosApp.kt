@@ -944,7 +944,7 @@ private fun FileRow(
                     if (!entry.isDirectory) {
                         DropdownMenuItem(text = { Text("Share") }, onClick = { menuOpen = false; onShare() })
                     }
-                    if (entry.extension.equals("zip", ignoreCase = true)) {
+                    if (!entry.isDirectory && entry.extension.equals("zip", ignoreCase = true)) {
                         DropdownMenuItem(text = { Text("Browse archive") }, onClick = { menuOpen = false; onBrowseArchive() })
                         DropdownMenuItem(text = { Text("Extract to folder") }, onClick = { menuOpen = false; onExtract() })
                     } else {
