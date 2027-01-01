@@ -37,6 +37,17 @@ class LocalFileRepositoryTest {
     }
 
     @Test
+    fun largestFilesReturnsOnlyTheLargestRequestedCount() {
+        File(root, "small.bin").writeBytes(ByteArray(10))
+        File(root, "medium.bin").writeBytes(ByteArray(100))
+        File(root, "large.bin").writeBytes(ByteArray(1000))
+
+        val results = repository.largestFiles(root, maxResults = 2)
+
+        assertEquals(listOf("large.bin", "medium.bin"), results.map { it.name })
+    }
+
+    @Test
     fun searchesFilesByCategoryAcrossSubfolders() {
         val nested = File(root, "pictures/holiday").apply { mkdirs() }
         File(nested, "photo.jpg").writeText("image")
