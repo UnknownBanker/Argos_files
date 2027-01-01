@@ -7,10 +7,13 @@ import java.io.FileOutputStream
 import java.nio.file.Files
 
 class LocalFileRepository(
-    private val rootProvider: () -> File = { Environment.getExternalStorageDirectory() }
+    private val rootProvider: () -> File = { Environment.getExternalStorageDirectory() },
+    private val allowedRootsProvider: () -> List<File> = { listOf(rootProvider()) }
 ) {
     val storageRoot: File
         get() = rootProvider().canonicalFile
+    private val storageRoots: List<File>
+        get() = allowedRootsProvider().map { it.canonicalFile }.distinct()
 
     fun list(directory: File): List<FileEntry> {
         val current = requireDirectory(directory)
