@@ -191,7 +191,7 @@ private fun PermissionScreen(onRequest: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(top = 22.dp)
             ) {
                 Text(
-                    "Your files stay on your device. Android will ask you to grant access in system settings.",
+                    "Your files stay on your device. Android will show the required permission prompt or settings page.",
                     color = Muted,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(16.dp)
