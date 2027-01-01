@@ -212,6 +212,9 @@ class LocalFileRepositoryTest {
         assertTrue(copyUpdates.isNotEmpty())
         assertEquals(8192L, copyUpdates.last().first)
         assertTrue(copyUpdates.all { it.first in 0L..it.second })
+        assertTrue(copyUpdates.zipWithNext().all { (previous, next) ->
+            next.first >= previous.first && next.second == previous.second
+        })
 
         val moveTarget = repository.createFolder(root, "progress-move")
         val moveUpdates = mutableListOf<Pair<Long, Long>>()
