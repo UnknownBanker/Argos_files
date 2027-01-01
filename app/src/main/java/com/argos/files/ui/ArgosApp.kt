@@ -442,9 +442,11 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                             onSuccess = {
                                 if (moving) filesToTransfer.zip(movedFiles).forEach { (oldFile, newFile) ->
                                     bookmarksRepository.replace(oldFile, newFile)
+                                    recentRepository.replace(oldFile, newFile)
                                 }
                                 transferFiles = emptyList()
                                 starredItems = bookmarksRepository.list()
+                                recentFiles = recentRepository.list()
                             }
                         )
                     }) { Text("${transferMode} here") }
@@ -705,8 +707,12 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                 runOperation(
                     block = { renamedFile = activeRepository.rename(target, name) },
                     onSuccess = {
-                        renamedFile?.let { bookmarksRepository.replace(target, it) }
+                        renamedFile?.let {
+                            bookmarksRepository.replace(target, it)
+                            recentRepository.replace(target, it)
+                        }
                         starredItems = bookmarksRepository.list()
+                        recentFiles = recentRepository.list()
                     }
                 )
             }
@@ -733,7 +739,9 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                         block = { activeRepository.delete(targets) },
                         onSuccess = {
                             bookmarksRepository.remove(targets)
+                            recentRepository.remove(targets)
                             starredItems = bookmarksRepository.list()
+                            recentFiles = recentRepository.list()
                         }
                     )
                 }) { Text("Delete", color = Color(0xFFB3261E)) }
