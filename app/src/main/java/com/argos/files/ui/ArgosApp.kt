@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -144,6 +145,7 @@ fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     var isSearchingRecursively by remember { mutableStateOf(false) }
     var recursiveSearchError by remember { mutableStateOf<String?>(null) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    var topBarMenuExpanded by remember { mutableStateOf(false) }
     var sortOption by remember { mutableStateOf("Name") }
     var sortDescending by remember { mutableStateOf(false) }
     var gridView by remember { mutableStateOf(false) }
@@ -1129,14 +1131,17 @@ fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                 actions = {
                     if (currentFolder != null && folderStack.firstOrNull()?.uri?.scheme == "content") {
                         IconButton(onClick = { toggleBookmark() }, enabled = !isWorking) {
+                            val isBookmarked = bookmarks.any {
+                                it.rootUri == context.getSharedPreferences("argos_files", android.content.Context.MODE_PRIVATE)
+                                    .getString("last_opened_tree_uri", null) &&
+                                    it.documentIds == FolderShortcutStore.idsFromStack(folderStack)
+                            }
                             Icon(
                                 Icons.Default.Star,
-                                contentDescription = if (bookmarks.any { it.rootUri == context.getSharedPreferences("argos_files", android.content.Context.MODE_PRIVATE).getString("last_opened_tree_uri", null) && it.documentIds == FolderShortcutStore.idsFromStack(folderStack) }) "Remove bookmark" else "Bookmark folder",
-                                tint = if (bookmarks.any { it.rootUri == context.getSharedPreferences("argos_files", android.content.Context.MODE_PRIVATE).getString("last_opened_tree_uri", null) && it.documentIds == FolderShortcutStore.idsFromStack(folderStack) }) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark folder",
+                                tint = if (isBookmarked) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        }
-                        IconButton(onClick = { showShortcutsDialog = true }, enabled = !isWorking) {
-                            Icon(Icons.Default.History, contentDescription = "Bookmarks and recent folders")
                         }
                         IconButton(onClick = { gridView = !gridView }, enabled = !isWorking) {
                             Icon(
@@ -1154,7 +1159,13 @@ fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                             ) {
                                 listOf("Name", "Date modified", "Size", "Type").forEach { option ->
                                     DropdownMenuItem(
-                                        text = { Text(if (sortOption == option) "✓ $option ${if (sortDescending) "↓" else "↑"}" else option) },
+                                        text = {
+                                            Text(
+                                                if (sortOption == option) {
+                                                    "✓ $option ${if (sortDescending) "↓" else "↑"}"
+                                                } else option
+                                            )
+                                        },
                                         onClick = {
                                             if (sortOption == option) sortDescending = !sortDescending
                                             else {
@@ -1168,47 +1179,83 @@ fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                             }
                         }
                     }
-                    IconButton(onClick = { showStorageUsageDialog = true }, enabled = !isWorking) {
-                        Icon(Icons.Default.Storage, contentDescription = "Storage usage")
-                    }
-                    IconButton(onClick = { showSettingsDialog = true }) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings")
-                    }
-                    if (currentFolder != null && selectionMode && selectedUris.isNotEmpty()) {
-                        IconButton(onClick = { shareSelectedFiles() }, enabled = !isWorking) {
-                            Icon(Icons.Default.Share, contentDescription = "Share selected files")
+                    androidx.compose.foundation.layout.Box {
+                        IconButton(onClick = { topBarMenuExpanded = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "More options")
                         }
-                        IconButton(onClick = { startBatchTransfer("Copy") }, enabled = !isWorking) {
-                            Icon(Icons.Default.Folder, contentDescription = "Copy selected items")
+                        DropdownMenu(
+                            expanded = topBarMenuExpanded,
+                            onDismissRequest = { topBarMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Bookmarks and recent folders") },
+                                onClick = { topBarMenuExpanded = false; showShortcutsDialog = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Storage usage") },
+                                onClick = { topBarMenuExpanded = false; showStorageUsageDialog = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Settings") },
+                                onClick = { topBarMenuExpanded = false; showSettingsDialog = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Choose storage folder") },
+                                enabled = !isWorking,
+                                onClick = { topBarMenuExpanded = false; folderPicker.launch(null) }
+                            )
+                            if (currentFolder != null && !selectionMode) {
+                                DropdownMenuItem(
+                                    text = { Text("Create folder") },
+                                    enabled = !isWorking,
+                                    onClick = {
+                                        topBarMenuExpanded = false
+                                        newFolderName = ""
+                                        showCreateFolderDialog = true
+                                    }
+                                )
+                            }
+                            if (currentFolder != null) {
+                                DropdownMenuItem(
+                                    text = { Text(if (selectionMode) "Exit selection" else "Select items") },
+                                    onClick = {
+                                        topBarMenuExpanded = false
+                                        selectionMode = !selectionMode
+                                        selectedUris.clear()
+                                    }
+                                )
+                            }
+                            if (currentFolder != null && selectionMode && selectedUris.isNotEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text("Share selected") },
+                                    enabled = !isWorking,
+                                    onClick = { topBarMenuExpanded = false; shareSelectedFiles() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Copy selected") },
+                                    enabled = !isWorking,
+                                    onClick = { topBarMenuExpanded = false; startBatchTransfer("Copy") }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Move selected") },
+                                    enabled = !isWorking,
+                                    onClick = { topBarMenuExpanded = false; startBatchTransfer("Move") }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Create ZIP archive") },
+                                    enabled = !isWorking,
+                                    onClick = {
+                                        topBarMenuExpanded = false
+                                        startArchive(visibleChildren.filter { it.uri.toString() in selectedUris })
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Delete selected") },
+                                    enabled = !isWorking,
+                                    onClick = { topBarMenuExpanded = false; showBatchDeleteDialog = true }
+                                )
+                            }
                         }
-                        IconButton(onClick = { startBatchTransfer("Move") }, enabled = !isWorking) {
-                            Icon(Icons.Default.FolderOpen, contentDescription = "Move selected items")
-                        }
-                        IconButton(onClick = { startArchive(visibleChildren.filter { it.uri.toString() in selectedUris }) }, enabled = !isWorking) {
-                            Icon(Icons.Default.Folder, contentDescription = "Create ZIP archive")
-                        }
-                        IconButton(onClick = { showBatchDeleteDialog = true }, enabled = !isWorking) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete selected items")
-                        }
-                    }
-                    if (currentFolder != null && !selectionMode) {
-                        IconButton(onClick = {
-                            newFolderName = ""
-                            showCreateFolderDialog = true
-                        }, enabled = !isWorking) {
-                            Icon(Icons.Default.CreateNewFolder, contentDescription = "Create folder")
-                        }
-                    }
-                    if (currentFolder != null) {
-                        IconButton(onClick = {
-                            selectionMode = !selectionMode
-                            selectedUris.clear()
-                        }) {
-                            Icon(Icons.Default.CheckBox, contentDescription = if (selectionMode) "Clear selection" else "Select multiple items")
-                        }
-                    }
-                    IconButton(onClick = { folderPicker.launch(null) }, enabled = !isWorking) {
-                        Icon(Icons.Default.FolderOpen, contentDescription = "Choose folder")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
