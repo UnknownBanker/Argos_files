@@ -65,7 +65,7 @@ fun TextEditorDialog(
                     loadError != null -> Text(loadError!!, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
                     else -> OutlinedTextField(
                         value = content.orEmpty(),
-                        onValueChange = { content = it },
+                        onValueChange = { content = it; saveError = null },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp, max = 520.dp),
                         minLines = 12,
                         maxLines = 24,
