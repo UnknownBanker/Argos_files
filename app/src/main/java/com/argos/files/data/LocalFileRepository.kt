@@ -16,7 +16,7 @@ class LocalFileRepository(
         val current = requireDirectory(directory)
         return (current.listFiles() ?: throw IllegalStateException("Unable to read this folder."))
             .filterNot { Files.isSymbolicLink(it.toPath()) }
-            .map(::FileEntry)
+            .map { FileEntry(it) }
             .sortedWith(compareBy<FileEntry> { !it.isDirectory }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     }
 
