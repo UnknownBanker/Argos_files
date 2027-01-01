@@ -6,6 +6,7 @@
 - [x] Establish Android/Kotlin/Jetpack Compose project and application ID `com.argos.files`.
 - [x] Keep all GitHub Actions workflows manual (`workflow_dispatch`).
 - [x] Keep Debug APK generation in its own workflow; quality and dependency workflows do not build APKs.
+- [x] Inspect uploaded Material Files, Amaze File Manager, Fossify File Manager and icon archives; record permission, UX and licensing findings in `docs/REFERENCE_AUDIT.md`.
 - [x] Remove Storage Access Framework/document-provider browsing and use direct filesystem paths.
 - [x] Add MVVM browser state with ViewModel and StateFlow.
 
