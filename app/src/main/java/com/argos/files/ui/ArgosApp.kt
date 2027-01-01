@@ -228,7 +228,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
         LocalFileRepository(rootProvider = { root }, allowedRoots = storageLocations.map { it.root })
     }
     val viewModel: FileBrowserViewModel = viewModel(
-        key = root.absolutePath,
+        key = root.absolutePath + storageLocations.joinToString(separator = "|") { it.root.absolutePath },
         factory = remember(activeRepository) { FileBrowserViewModelFactory(activeRepository) }
     )
     val browserState by viewModel.state.collectAsStateWithLifecycle()
