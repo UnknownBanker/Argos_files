@@ -106,7 +106,7 @@ fun ArgosApp() {
     val legacyPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
-        hasAccess = hasStorageAccess()
+        hasAccess = hasStorageAccess(context)
         permissionCheck++
     }
 
