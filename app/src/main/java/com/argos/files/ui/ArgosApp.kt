@@ -48,10 +48,15 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,6 +65,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,42 +87,82 @@ private val Soft = Color(0xFFF1F3F4)
 @Composable
 fun ArgosApp() {
     var selectedTab by remember { mutableIntStateOf(1) }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
 
-    Scaffold(
-        containerColor = Page,
-        bottomBar = {
-            NavigationBar(containerColor = Color.White, contentColor = Blue, tonalElevation = 3.dp) {
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    icon = { Icon(Icons.Default.CleaningServices, contentDescription = null) },
-                    label = { Text("Clean") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Default.Folder, contentDescription = null) },
-                    label = { Text("Browse") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    icon = { Icon(Icons.Default.Share, contentDescription = null) },
-                    label = { Text("Share") }
-                )
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet(
+                drawerContainerColor = Color.White,
+                drawerContentColor = Ink
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 26.dp)) {
+                    Text("Argos Files", style = MaterialTheme.typography.titleLarge, color = Ink, fontWeight = FontWeight.Bold)
+                    Text("File manager", style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 3.dp))
+                }
+                DividerLine()
+                listOf(
+                    "Recent", "Images", "Videos", "Audio", "Documents",
+                    "Downloads", "Apps", "Internal storage", "Settings"
+                ).forEach { destination ->
+                    NavigationDrawerItem(
+                        label = { Text(destination) },
+                        selected = destination == "Recent",
+                        onClick = { scope.launch { drawerState.close() } },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                }
             }
         }
-    ) { insets ->
-        when (selectedTab) {
-            0 -> CleanScreen(Modifier.padding(insets))
-            1 -> BrowseScreen(Modifier.padding(insets))
-            else -> ShareScreen(Modifier.padding(insets))
+    ) {
+        Scaffold(
+            containerColor = Page,
+            bottomBar = {
+                NavigationBar(containerColor = Color.White, contentColor = Blue, tonalElevation = 3.dp) {
+                    NavigationBarItem(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        icon = { Icon(Icons.Default.CleaningServices, contentDescription = null) },
+                        label = { Text("Clean") }
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        icon = { Icon(Icons.Default.Folder, contentDescription = null) },
+                        label = { Text("Browse") }
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        icon = { Icon(Icons.Default.Share, contentDescription = null) },
+                        label = { Text("Share") }
+                    )
+                }
+            }
+        ) { insets ->
+            when (selectedTab) {
+                0 -> CleanScreen(Modifier.padding(insets))
+                1 -> BrowseScreen(
+                    modifier = Modifier.padding(insets),
+                    onMenuClick = { scope.launch { drawerState.open() } }
+                )
+                else -> ShareScreen(Modifier.padding(insets))
+            }
         }
     }
 }
 
 @Composable
-private fun BrowseScreen(modifier: Modifier = Modifier) {
+private fun DividerLine() {
+    androidx.compose.material3.HorizontalDivider(
+        modifier = Modifier.padding(vertical = 8.dp),
+        color = Border
+    )
+}
+
+@Composable
+private fun BrowseScreen(modifier: Modifier = Modifier, onMenuClick: () -> Unit = {}) {
     var searchQuery by remember { mutableStateOf("") }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -127,7 +174,7 @@ private fun BrowseScreen(modifier: Modifier = Modifier) {
                 Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { }) { Icon(Icons.Default.Menu, contentDescription = "Open menu", tint = Ink) }
+                IconButton(onClick = onMenuClick) { Icon(Icons.Default.Menu, contentDescription = "Open menu", tint = Ink) }
                 Text("Browse", color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 IconButton(onClick = { }) { Icon(Icons.Default.Search, contentDescription = "Search", tint = Ink) }
                 IconButton(onClick = { }) { Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = Ink) }
