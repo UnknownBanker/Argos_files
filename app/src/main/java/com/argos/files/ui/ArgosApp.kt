@@ -840,6 +840,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                 if (selectedTab == MainTab.CLEAN) {
                     CleanDashboard(
                         root = root,
+                        storageRoots = (storageLocations.map { it.root } + root).distinct(),
                         largeFiles = browserState.largeFiles,
                         isLoading = browserState.isScanningLargeFiles,
                         error = browserState.largeFilesError,
