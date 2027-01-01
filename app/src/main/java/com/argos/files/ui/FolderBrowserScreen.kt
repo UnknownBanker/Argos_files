@@ -16,10 +16,12 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,7 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.argos.files.domain.model.FileItem
 
-/** Reusable Compose browser with breadcrumbs, list/grid layout and explicit content states. */
+/** Reusable Compose browser with breadcrumbs, search, layout toggle and explicit content states. */
 @Composable
 fun FolderBrowserScreen(
     state: FileUiState,
@@ -37,6 +39,9 @@ fun FolderBrowserScreen(
     onSelectionChange: (FileItem) -> Unit,
     onToggleLayout: () -> Unit,
     onRetry: () -> Unit,
+    onSearchChange: (String, Boolean) -> Unit,
+    onConfirmDelete: () -> Unit,
+    onCancelDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier.fillMaxSize()) {
@@ -50,6 +55,20 @@ fun FolderBrowserScreen(
                 }
             }
             TextButton(onClick = onToggleLayout) { Text(if (state.grid) "यादी" else "ग्रिड") }
+        }
+        OutlinedTextField(
+            value = state.searchQuery,
+            onValueChange = { onSearchChange(it, state.recursiveSearch) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            label = { Text("या फोल्डरमध्ये शोधा") },
+            singleLine = true
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(
+                checked = state.recursiveSearch,
+                onCheckedChange = { onSearchChange(state.searchQuery, it) }
+            )
+            Text("उपफोल्डर्समध्येही शोधा")
         }
         when {
             state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -83,6 +102,17 @@ fun FolderBrowserScreen(
         state.progress?.let { progress ->
             LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth())
         }
+        state.progressLabel?.let { Text(it, Modifier.padding(horizontal = 12.dp)) }
+    }
+
+    if (state.pendingDelete.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = onCancelDelete,
+            title = { Text("फाइल्स हटवायच्या?") },
+            text = { Text("निवडलेल्या ${state.pendingDelete.size} घटकांना कायमचे हटवायचे आहे का?") },
+            confirmButton = { TextButton(onClick = onConfirmDelete) { Text("हटवा") } },
+            dismissButton = { TextButton(onClick = onCancelDelete) { Text("रद्द करा") } }
+        )
     }
 }
 
