@@ -49,7 +49,7 @@ class ArchiveRepositoryTest {
         val result = runCatching { repository.extractToNewFolder(archive) }
 
         assertTrue(result.isFailure)
-        assertFalse(File(root.parentFile, "outside.txt").exists())
+        assertFalse(File(root, "outside.txt").exists())
         assertFalse(File(root, "unsafe").exists())
     }
 }
