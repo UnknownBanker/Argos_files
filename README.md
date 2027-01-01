@@ -72,4 +72,4 @@ Material Files, Amaze File Manager and Fossify File Manager are reference projec
 
 ## Development status
 
-The direct-filesystem baseline and core browsing operations are implemented. File details include recursive folder size, file/folder counts and read/write access metadata. Detailed storage analysis, determinate progress for copy/move/ZIP operations and additional automated test coverage have been implemented. A pixel-level comparison against the supplied Files by Google APK and build, lint, unit-test and real-device validation remain outstanding. Build, lint, unit-test and real-device validation have not yet been performed in this environment.
+The direct-filesystem baseline and core browsing operations are implemented. File details include recursive folder size, file/folder counts and read/write access metadata. Detailed storage analysis, determinate progress for copy/move/ZIP operations and additional automated test coverage have been implemented. A pixel-level comparison against the supplied Files by Google APK remains outstanding. Build, lint, unit-test and real-device validation have not yet been performed in this environment.
