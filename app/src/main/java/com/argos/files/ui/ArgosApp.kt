@@ -259,6 +259,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var transferMode by remember { mutableStateOf("Copy") }
     var previewImage by remember { mutableStateOf<File?>(null) }
     var previewPdf by remember { mutableStateOf<File?>(null) }
+    var textEditorFile by remember { mutableStateOf<File?>(null) }
 
     LaunchedEffect(currentDirectory, refreshVersion, permissionCheck, query, showHidden, activeCategory) {
         viewModel.load(currentDirectory, query.trim(), showHidden, activeCategory)
@@ -539,6 +540,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                                 when {
                                                     isImageFile(recent.extension) -> previewImage = recent.file
                                                     recent.extension == "pdf" -> previewPdf = recent.file
+                                                    isTextFile(recent.extension) -> textEditorFile = recent.file
                                                     else -> openFile(context, recent.file)
                                                 }
                                             }
@@ -652,6 +654,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                     when {
                                         isImageFile(entry.extension) -> previewImage = entry.file
                                         entry.extension == "pdf" -> previewPdf = entry.file
+                                        isTextFile(entry.extension) -> textEditorFile = entry.file
                                         else -> openFile(context, entry.file)
                                     }
                                 }
@@ -702,6 +705,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                 transferFiles = emptyList()
                                 previewImage = null
                                 previewPdf = null
+                                textEditorFile = null
                                 storageDialogOpen = false
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -773,6 +777,16 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     }
     previewPdf?.let { pdfFile ->
         PdfPreviewDialog(file = pdfFile, onDismiss = { previewPdf = null })
+    }
+    textEditorFile?.let { textFile ->
+        TextEditorDialog(
+            file = textFile,
+            onDismiss = { textEditorFile = null },
+            onSaved = {
+                reload()
+                recentFiles = recentRepository.list()
+            }
+        )
     }
 
     if (deleteTargets.isNotEmpty()) {
@@ -994,6 +1008,9 @@ private fun ImagePreviewDialog(file: File, onDismiss: () -> Unit) {
 
 private fun isImageFile(extension: String): Boolean =
     extension in setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "bmp")
+
+private fun isTextFile(extension: String): Boolean =
+    extension in setOf("txt", "md", "markdown", "log", "json", "xml", "csv", "yaml", "yml", "ini", "conf", "properties", "html", "css", "js", "kt", "java", "sh")
 
 private fun decodePreviewBitmap(file: File): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
