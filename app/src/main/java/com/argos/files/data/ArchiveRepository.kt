@@ -61,9 +61,17 @@ class ArchiveRepository(private val rootProvider: () -> File) {
         return ZipFile(source).use { zip ->
             val entries = zip.entries()
             val names = HashSet<String>()
+            var count = 0
+            var expandedBytes = 0L
             buildList {
                 while (entries.hasMoreElements()) {
                     val entry = entries.nextElement()
+                    count++
+                    require(count <= MAX_ENTRIES) { "The archive contains too many entries." }
+                    if (entry.size > 0) {
+                        expandedBytes += entry.size
+                        require(expandedBytes <= MAX_UNCOMPRESSED_BYTES) { "The archive is too large to browse." }
+                    }
                     if (entry.name.isNotBlank()) {
                         require(names.add(entry.name)) { "This archive contains duplicate entry names." }
                         add(ArchiveEntry(entry.name, entry.isDirectory, entry.size, entry.compressedSize))
@@ -75,6 +83,7 @@ class ArchiveRepository(private val rootProvider: () -> File) {
 
     fun extractEntry(archive: File, entryName: String, destinationDirectory: File): File {
         val source = requireItem(archive)
+        require(source.isFile && source.extension.equals("zip", ignoreCase = true)) { "Select a ZIP archive." }
         val destinationRoot = requireDirectory(destinationDirectory)
         return ZipFile(source).use { zip ->
             val entry = zip.getEntry(entryName) ?: throw IllegalArgumentException("This archive entry no longer exists.")
