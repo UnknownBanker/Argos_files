@@ -456,7 +456,7 @@ fun ArgosApp() {
 
     fun startBatchTransfer(action: String) {
         transferFile = null
-        transferFiles = children.filter { it.uri.toString() in selectedUris }
+        transferFiles = visibleChildren.filter { it.uri.toString() in selectedUris }
         transferAction = action
         destinationPicker.launch(null)
     }
@@ -847,7 +847,7 @@ fun ArgosApp() {
             itemCount = selectedUris.size,
             isWorking = isWorking,
             onDelete = {
-                val targets = children.filter { it.uri.toString() in selectedUris }
+                val targets = visibleChildren.filter { it.uri.toString() in selectedUris }
                 scope.launch {
                     isWorking = true
                     val results = withContext(Dispatchers.IO) {
@@ -1099,7 +1099,7 @@ fun ArgosApp() {
                         IconButton(onClick = { startBatchTransfer("Move") }, enabled = !isWorking) {
                             Icon(Icons.Default.FolderOpen, contentDescription = "Move selected items")
                         }
-                        IconButton(onClick = { startArchive(children.filter { it.uri.toString() in selectedUris }) }, enabled = !isWorking) {
+                        IconButton(onClick = { startArchive(visibleChildren.filter { it.uri.toString() in selectedUris }) }, enabled = !isWorking) {
                             Icon(Icons.Default.Folder, contentDescription = "Create ZIP archive")
                         }
                         IconButton(onClick = { showBatchDeleteDialog = true }, enabled = !isWorking) {
