@@ -82,9 +82,12 @@ class FileViewModel(
         }
     }
 
-    /** Changes sorting and reorders the currently displayed results. */
+    /** Changes sorting without sorting large folders on the main thread. */
     fun setSort(sort: FileSort) {
-        _state.update { it.copy(sort = sort, items = sortItems(it.items, sort)) }
+        viewModelScope.launch(Dispatchers.Default) {
+            val sorted = sortItems(_state.value.items, sort)
+            _state.update { it.copy(sort = sort, items = sorted) }
+        }
     }
 
     /** Toggles selection for a file or directory. */
@@ -162,7 +165,8 @@ class FileViewModel(
             _state.update { it.copy(isLoading = true, error = null, searchQuery = "", selectedUris = emptySet()) }
             try {
                 val items = repository.list(folder)
-                _state.update { it.copy(folderStack = stack, folderLabels = labels, items = sortItems(items, it.sort), isLoading = false) }
+                val sorted = withContext(Dispatchers.Default) { sortItems(items, _state.value.sort) }
+                _state.update { it.copy(folderStack = stack, folderLabels = labels, items = sorted, isLoading = false) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: SecurityException) {
@@ -181,7 +185,8 @@ class FileViewModel(
         _state.update { it.copy(isLoading = true, error = null) }
         try {
             val results = repository.search(folder, query, current.recursiveSearch)
-            _state.update { it.copy(items = sortItems(results, it.sort), isLoading = false) }
+            val sorted = withContext(Dispatchers.Default) { sortItems(results, _state.value.sort) }
+            _state.update { it.copy(items = sorted, isLoading = false) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
