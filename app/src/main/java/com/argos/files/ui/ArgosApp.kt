@@ -649,9 +649,13 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                                 else {
                                                     runCatching { recentRepository.record(starred.file) }
                                                     recentFiles = recentRepository.list()
-                                                    if (isImageFile(starred.extension)) previewImage = starred.file
-                                                    else if (starred.extension == "pdf") previewPdf = starred.file
-                                                    else openFile(context, starred.file)
+                                                    when {
+                                                        isImageFile(starred.extension) -> previewImage = starred.file
+                                                        starred.extension == "pdf" -> previewPdf = starred.file
+                                                        isTextFile(starred.extension) -> textEditorFile = starred.file
+                                                        starred.extension == "zip" -> previewArchive = starred.file
+                                                        else -> openFile(context, starred.file)
+                                                    }
                                                 }
                                             }
                                         ) {
