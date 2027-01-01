@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -62,6 +61,7 @@ fun TextEditorDialog(
                 Text(file.name, style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
                 when {
                     content == null && error == null -> CircularProgressIndicator()
+                    error != null -> Text(error!!, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
                     else -> OutlinedTextField(
                         value = content.orEmpty(),
                         onValueChange = { content = it },
@@ -71,7 +71,6 @@ fun TextEditorDialog(
                         label = { Text("Text content") }
                     )
                 }
-                error?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                     TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") }
                     TextButton(
