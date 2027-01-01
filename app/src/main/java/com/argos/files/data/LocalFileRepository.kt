@@ -192,6 +192,7 @@ class LocalFileRepository(
             children.forEach { child ->
                 copyRecursively(child, File(destination, child.name))
             }
+            destination.setLastModified(source.lastModified())
         } else {
             FileInputStream(source).use { input ->
                 FileOutputStream(destination).use { output -> input.copyTo(output) }
