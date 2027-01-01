@@ -67,6 +67,24 @@ class ArchiveRepositoryTest {
     }
 
     @Test
+    fun zipCreationAndExtractionReportByteProgress() {
+        val source = File(root, "progress-source.bin").apply { writeBytes(ByteArray(4096)) }
+        val zipUpdates = mutableListOf<Pair<Long, Long>>()
+        val archive = repository.createZip(listOf(source), root, "progress") { done, total ->
+            zipUpdates += done to total
+        }
+        assertTrue(zipUpdates.isNotEmpty())
+        assertEquals(4096L, zipUpdates.last().first)
+
+        val extractUpdates = mutableListOf<Pair<Long, Long>>()
+        repository.extractToNewFolder(archive) { done, total -> extractUpdates += done to total }
+        assertTrue(extractUpdates.isNotEmpty())
+        assertEquals(extractUpdates.last().second, extractUpdates.last().first)
+    }
+
+
+
+    @Test
     fun rejectsZipSlipEntriesAndCleansPartialOutput() {
         val archive = File(root, "unsafe.zip")
         ZipOutputStream(archive.outputStream()).use { zip ->
