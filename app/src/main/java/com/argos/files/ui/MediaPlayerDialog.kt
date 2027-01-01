@@ -47,11 +47,11 @@ fun MediaPlayerDialog(file: File, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val player = remember(context, file) {
-        ExoPlayer.Builder(context).build().apply {
-            setAudioAttributes(AudioAttributes.DEFAULT, true)
-            setHandleAudioBecomingNoisy(true)
-            setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
-        }
+        ExoPlayer.Builder(context)
+            .setAudioAttributes(AudioAttributes.DEFAULT, true)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+            .apply { setMediaItem(MediaItem.fromUri(Uri.fromFile(file))) }
     }
     var playbackError by remember(player) { mutableStateOf<String?>(null) }
 
