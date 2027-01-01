@@ -391,6 +391,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                         transferMode = "Copy"
                         selectedPaths = emptySet()
                         query = ""
+                        activeCategory = null
                         searchOpen = false
                         currentDirectory = root
                     }) { Icon(Icons.Default.ContentCopy, contentDescription = "Copy selected", tint = Ink) }
