@@ -1165,20 +1165,39 @@ fun ArgosApp() {
                 }
             }
             if (currentFolder == null) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                Column(
+                    modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Column(modifier = Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.height(12.dp))
-                        Text("No folder selected", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Grant access using Android's secure folder picker.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Surface(
+                        shape = MaterialTheme.shapes.extraLarge,
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Icon(
+                            Icons.Default.FolderOpen,
+                            contentDescription = null,
+                            modifier = Modifier.padding(24.dp),
+                            tint = MaterialTheme.colorScheme.primary
                         )
+                    }
+                    Spacer(Modifier.height(22.dp))
+                    Text(
+                        "Your storage, organized.",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Choose a folder to browse, organize, preview and manage your files.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(22.dp))
+                    Button(onClick = { folderPicker.launch(null) }, enabled = !isWorking) {
+                        Icon(Icons.Default.FolderOpen, contentDescription = null)
+                        Spacer(Modifier.height(0.dp))
+                        Text("Choose storage folder")
                     }
                 }
             } else if (isLoading) {
