@@ -38,6 +38,20 @@ class ArchiveRepositoryTest {
     }
 
     @Test
+    fun listsArchiveEntriesAndExtractsOneFile() {
+        val source = File(root, "payload/nested").apply { mkdirs() }
+        File(source, "hello.txt").writeText("Argos Files")
+        val archive = repository.createZip(listOf(source.parentFile!!), root, "selective")
+        val destination = File(root, "selected").apply { mkdir() }
+
+        val entries = repository.listEntries(archive)
+        val extracted = repository.extractEntry(archive, "payload/nested/hello.txt", destination)
+
+        assertTrue(entries.any { it.name == "payload/nested/hello.txt" && !it.isDirectory })
+        assertEquals("Argos Files", extracted.readText())
+    }
+
+    @Test
     fun rejectsZipSlipEntriesAndCleansPartialOutput() {
         val archive = File(root, "unsafe.zip")
         ZipOutputStream(archive.outputStream()).use { zip ->
