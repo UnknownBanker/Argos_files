@@ -5,7 +5,7 @@
 - [x] Set Apache License 2.0.
 - [x] Establish Android/Kotlin/Compose project.
 - [x] Set application ID to `com.argos.files`.
-- [x] Add Material 3 dynamic light/dark theme.
+- [x] Add Material 3 light/dark theme with a persisted user preference.
 - [x] Add initial SAF folder picker and folder listing.
 - [x] Restore the last opened folder when persisted SAF access remains valid.
 - [x] Sort folders before files and show folder loading/read-error states.
@@ -23,7 +23,7 @@
 - [x] Standardize user-facing application strings to English across the active and reusable screens.
 
 ## Core file management
-- [x] Basic file and folder details (MIME type, size, modified time and access flags); advanced sorting/filtering remains.
+- [x] File and folder details (MIME type, size, modified time and access flags).
 - [x] Open files using safe content URI handling and read grants.
 - [x] Share files using Android Sharesheet with content URI read grants.
 - [x] Copy, move, rename and delete with confirmation for deletion.
