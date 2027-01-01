@@ -224,7 +224,9 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var currentRoot by remember { mutableStateOf(repository.storageRoot) }
     val root = currentRoot
     val currentStorageLabel = storageLocations.firstOrNull { it.root == root }?.label ?: "Storage"
-    val activeRepository = remember(root) { LocalFileRepository { root } }
+    val activeRepository = remember(root, storageLocations) {
+        LocalFileRepository(rootProvider = { root }, allowedRootsProvider = { storageLocations.map { it.root } })
+    }
     val viewModel: FileBrowserViewModel = viewModel(
         key = root.absolutePath,
         factory = remember(activeRepository) { FileBrowserViewModelFactory(activeRepository) }
@@ -756,7 +758,6 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                 activeCategory = null
                                 searchOpen = false
                                 selectedPaths = emptySet()
-                                transferFiles = emptyList()
                                 previewImage = null
                                 textEditorFile = null
                                 previewArchive = null
