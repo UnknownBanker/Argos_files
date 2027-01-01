@@ -27,6 +27,12 @@ internal data class FileBrowserUiState(
 internal class FileBrowserRepository {
     suspend fun listChildren(folder: DocumentFile): List<DocumentFile> =
         withContext(Dispatchers.IO) {
+            check(folder.exists() && folder.isDirectory) {
+                "The selected folder is no longer available."
+            }
+            check(folder.canRead()) {
+                "Permission to read this folder is unavailable. Select the folder again."
+            }
             folder.listFiles().sortedWith(
                 compareBy<DocumentFile> { !it.isDirectory }
                     .thenBy { it.name?.lowercase(Locale.ROOT).orEmpty() }
