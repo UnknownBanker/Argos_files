@@ -936,7 +936,9 @@ private fun FileRow(
             Box {
                 IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Item options", tint = Muted) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(text = { Text("Share") }, onClick = { menuOpen = false; onShare() })
+                    if (!entry.isDirectory) {
+                        DropdownMenuItem(text = { Text("Share") }, onClick = { menuOpen = false; onShare() })
+                    }
                     if (entry.extension.equals("zip", ignoreCase = true)) {
                         DropdownMenuItem(text = { Text("Browse archive") }, onClick = { menuOpen = false; onBrowseArchive() })
                         DropdownMenuItem(text = { Text("Extract to folder") }, onClick = { menuOpen = false; onExtract() })
@@ -1097,16 +1099,20 @@ private fun decodePreviewBitmap(file: File): Bitmap? {
 
 
 private fun shareFiles(context: android.content.Context, files: List<File>) {
-    if (files.isEmpty()) return
+    val shareableFiles = files.filter { it.isFile }
+    if (shareableFiles.isEmpty()) {
+        Toast.makeText(context, "Select one or more files to share", Toast.LENGTH_SHORT).show()
+        return
+    }
     runCatching {
-        val uris = ArrayList<Uri>(files.size)
-        files.forEach { file ->
+        val uris = ArrayList<Uri>(shareableFiles.size)
+        shareableFiles.forEach { file ->
             uris += FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         }
         val intent = (if (uris.size == 1) {
             Intent(Intent.ACTION_SEND).apply {
                 type = android.webkit.MimeTypeMap.getSingleton()
-                    .getMimeTypeFromExtension(files.first().extension.lowercase(Locale.ROOT)) ?: "*/*"
+                    .getMimeTypeFromExtension(shareableFiles.first().extension.lowercase(Locale.ROOT)) ?: "*/*"
                 putExtra(Intent.EXTRA_STREAM, uris.first())
             }
         } else {
