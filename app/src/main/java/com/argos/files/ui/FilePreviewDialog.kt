@@ -87,10 +87,10 @@ internal fun FilePreviewDialog(file: DocumentFile, onDismiss: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    Text("पूर्वावलोकनासाठी कमाल २५६ केबी मजकूर वाचला आहे.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Text preview is limited to 256 KB.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("बंद करा") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
     )
 }
