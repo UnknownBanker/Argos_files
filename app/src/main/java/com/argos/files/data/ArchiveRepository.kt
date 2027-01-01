@@ -69,8 +69,10 @@ class ArchiveRepository(private val rootProvider: () -> File) {
                     count++
                     require(count <= MAX_ENTRIES) { "The archive contains too many entries." }
                     if (entry.size > 0) {
+                        require(entry.size <= MAX_UNCOMPRESSED_BYTES - expandedBytes) {
+                            "The archive is too large to browse."
+                        }
                         expandedBytes += entry.size
-                        require(expandedBytes <= MAX_UNCOMPRESSED_BYTES) { "The archive is too large to browse." }
                     }
                     if (entry.name.isNotBlank()) {
                         require(names.add(entry.name)) { "This archive contains duplicate entry names." }
