@@ -36,7 +36,7 @@ internal suspend fun searchFilesRecursively(
         val key = folder.uri.toString()
         if (!visited.add(key)) return
 
-        val entries = runCatching { folder.listFiles() }.getOrDefault(emptyArray())
+        val entries = folder.listFiles()
         for (entry in entries) {
             currentCoroutineContext().ensureActive()
             if (matches.size >= maxResults) break
