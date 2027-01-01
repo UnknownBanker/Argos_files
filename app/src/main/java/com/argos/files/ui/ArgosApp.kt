@@ -273,6 +273,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
             result.onFailure { operationError = it.message ?: "The operation failed." }
             if (result.isSuccess) {
                 reload()
+                recentFiles = recentRepository.list()
                 onSuccess()
             }
         }
