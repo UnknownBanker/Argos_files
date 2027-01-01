@@ -84,7 +84,7 @@ fun ArchiveBrowserDialog(
                                 Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
                                     Text(entry.name, color = Color(0xFF202124), maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        if (entry.isDirectory) "Folder" else if (entry.sizeBytes >= 0) formatBytes(entry.sizeBytes) else "Size unavailable",
+                                        if (entry.isDirectory) "Folder" else if (entry.sizeBytes >= 0) formatArchiveBytes(entry.sizeBytes) else "Size unavailable",
                                         color = Color(0xFF5F6368),
                                         style = androidx.compose.material3.MaterialTheme.typography.labelSmall
                                     )
@@ -97,4 +97,17 @@ fun ArchiveBrowserDialog(
             }
         }
     }
+}
+
+
+private fun formatArchiveBytes(bytes: Long): String {
+    if (bytes < 1024) return "$bytes B"
+    val units = arrayOf("KB", "MB", "GB", "TB")
+    var value = bytes.toDouble()
+    var index = -1
+    do {
+        value /= 1024.0
+        index++
+    } while (value >= 1024 && index < units.lastIndex)
+    return String.format(java.util.Locale.getDefault(), "%.1f %s", value, units[index])
 }
