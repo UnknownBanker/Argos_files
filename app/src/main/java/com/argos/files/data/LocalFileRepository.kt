@@ -59,6 +59,14 @@ class LocalFileRepository(
         return destination
     }
 
+    fun createFile(parent: File, name: String): File {
+        val directory = requireDirectory(parent)
+        val destination = File(directory, validateName(name))
+        require(!destination.exists()) { "An item with this name already exists." }
+        check(destination.createNewFile()) { "Could not create the file." }
+        return destination
+    }
+
     fun rename(source: File, newName: String): File {
         val original = requireItem(source)
         val destination = File(original.parentFile ?: storageRoot, validateName(newName))
