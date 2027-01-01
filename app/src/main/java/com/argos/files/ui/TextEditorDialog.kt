@@ -18,12 +18,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -35,6 +37,7 @@ fun TextEditorDialog(
     var content by remember(file) { mutableStateOf<String?>(null) }
     var error by remember(file) { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(file) {
         val result = withContext(Dispatchers.IO) {
@@ -59,7 +62,6 @@ fun TextEditorDialog(
                 Text(file.name, style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
                 when {
                     content == null && error == null -> CircularProgressIndicator()
-                    error != null -> Text(error!!)
                     else -> OutlinedTextField(
                         value = content.orEmpty(),
                         onValueChange = { content = it },
@@ -76,6 +78,21 @@ fun TextEditorDialog(
                         onClick = {
                             val updated = content ?: return@TextButton
                             saving = true
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        require(file.isFile) { "This file is no longer available." }
+                                        file.writeText(updated, Charsets.UTF_8)
+                                    }
+                                }
+                                saving = false
+                                result.onSuccess {
+                                    onSaved()
+                                    onDismiss()
+                                }.onFailure {
+                                    error = it.message ?: "Unable to save this file."
+                                }
+                            }
                         },
                         enabled = content != null && error == null && !saving
                     ) { Text(if (saving) "Saving…" else "Save") }
