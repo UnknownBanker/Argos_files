@@ -131,6 +131,26 @@ private fun BrowseScreen(modifier: Modifier = Modifier) {
             }
         }
         item {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(52.dp),
+                color = Soft,
+                shape = RoundedCornerShape(28.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Search, contentDescription = null, tint = Muted)
+                    Text(
+                        "Search in files",
+                        color = Muted,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(start = 12.dp)
+                    )
+                }
+            }
+        }
+        item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionHeading("Recents", "See all")
                 LazyRow(
@@ -144,8 +164,8 @@ private fun BrowseScreen(modifier: Modifier = Modifier) {
             }
         }
         item {
-            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionHeading("Categories", " ")
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                SectionHeading("Categories", "")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CategoryTile("Downloads", Icons.Default.Download, Color(0xFFE8F0FE), Blue, Modifier.weight(1f))
                     CategoryTile("Images", Icons.Default.Image, Color(0xFFFCE8E6), Color(0xFFD93025), Modifier.weight(1f))
