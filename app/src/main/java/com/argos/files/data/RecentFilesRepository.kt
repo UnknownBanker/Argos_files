@@ -2,8 +2,19 @@ package com.argos.files.data
 
 import android.content.Context
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.nio.file.Files
+
+data class RecentFileHistoryEntry(
+    val file: FileEntry,
+    val openedAt: Long
+)
+
+private data class StoredHistoryEntry(
+    val path: String,
+    val openedAt: Long
+)
 
 class RecentFilesRepository(
     context: Context,
@@ -19,7 +30,13 @@ class RecentFilesRepository(
         }
         val paths = loadPaths().filterNot { it == safe.path }.toMutableList()
         paths.add(0, safe.path)
-        preferences.edit().putString(KEY_PATHS, JSONArray(paths.take(MAX_RECENTS)).toString()).apply()
+        val openedAt = System.currentTimeMillis()
+        val history = loadHistoryRecords().filterNot { it.path == safe.path }.toMutableList()
+        history.add(0, StoredHistoryEntry(safe.path, openedAt))
+        preferences.edit()
+            .putString(KEY_PATHS, JSONArray(paths.take(MAX_RECENTS)).toString())
+            .putString(KEY_HISTORY, encodeHistory(history.take(MAX_HISTORY)))
+            .apply()
     }
 
     fun replace(oldFile: File, newFile: File) {
@@ -33,30 +50,71 @@ class RecentFilesRepository(
                 else -> path
             }
         }.distinct()
-        preferences.edit().putString(KEY_PATHS, JSONArray(paths.take(MAX_RECENTS)).toString()).apply()
+        val history = loadHistoryRecords().map { entry ->
+            val path = when {
+                entry.path == oldPath -> newPath
+                entry.path.startsWith(oldPrefix) -> newPath + entry.path.removePrefix(oldPath)
+                else -> entry.path
+            }
+            entry.copy(path = path)
+        }.distinctBy { it.path }
+        preferences.edit()
+            .putString(KEY_PATHS, JSONArray(paths.take(MAX_RECENTS)).toString())
+            .putString(KEY_HISTORY, encodeHistory(history.take(MAX_HISTORY)))
+            .apply()
     }
 
     fun remove(files: List<File>) {
         val removed = files.mapNotNull { runCatching { it.canonicalPath }.getOrNull() }
-        val paths = loadPaths().filterNot { path ->
-            removed.any { path == it || path.startsWith(it + File.separator) }
-        }
-        preferences.edit().putString(KEY_PATHS, JSONArray(paths).toString()).apply()
+        fun isRemoved(path: String) = removed.any { path == it || path.startsWith(it + File.separator) }
+        val paths = loadPaths().filterNot(::isRemoved)
+        val history = loadHistoryRecords().filterNot { isRemoved(it.path) }
+        preferences.edit()
+            .putString(KEY_PATHS, JSONArray(paths).toString())
+            .putString(KEY_HISTORY, encodeHistory(history))
+            .apply()
+    }
+
+    fun clear() {
+        preferences.edit().remove(KEY_PATHS).remove(KEY_HISTORY).apply()
     }
 
     fun list(): List<FileEntry> = loadPaths().mapNotNull { path ->
-        runCatching {
-            val file = File(path).canonicalFile
-            if (isInsideStorage(file) && file.isFile && !Files.isSymbolicLink(File(path).toPath())) {
-                FileEntry(file)
-            } else null
-        }.getOrNull()
+        resolveFile(path)?.let(::FileEntry)
     }
+
+    fun history(): List<RecentFileHistoryEntry> = loadHistoryRecords().mapNotNull { stored ->
+        resolveFile(stored.path)?.let { file ->
+            RecentFileHistoryEntry(FileEntry(file), stored.openedAt)
+        }
+    }
+
+    private fun resolveFile(path: String): File? = runCatching {
+        val original = File(path)
+        val file = original.canonicalFile
+        if (isInsideStorage(file) && file.isFile && !Files.isSymbolicLink(original.toPath())) file else null
+    }.getOrNull()
 
     private fun loadPaths(): List<String> = runCatching {
         val json = JSONArray(preferences.getString(KEY_PATHS, "[]"))
         (0 until json.length()).mapNotNull { index -> json.optString(index).takeIf { it.isNotBlank() } }
     }.getOrDefault(emptyList())
+
+    private fun loadHistoryRecords(): List<StoredHistoryEntry> = runCatching {
+        val json = JSONArray(preferences.getString(KEY_HISTORY, "[]"))
+        (0 until json.length()).mapNotNull { index ->
+            val item = json.optJSONObject(index) ?: return@mapNotNull null
+            val path = item.optString("path").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            StoredHistoryEntry(path, item.optLong("openedAt"))
+        }
+    }.getOrDefault(emptyList())
+
+    private fun encodeHistory(entries: List<StoredHistoryEntry>): String =
+        JSONArray().apply {
+            entries.forEach { entry ->
+                put(JSONObject().put("path", entry.path).put("openedAt", entry.openedAt))
+            }
+        }.toString()
 
     private fun isInsideStorage(file: File): Boolean =
         allowedRoots.any { root ->
@@ -66,6 +124,8 @@ class RecentFilesRepository(
 
     private companion object {
         const val KEY_PATHS = "paths"
+        const val KEY_HISTORY = "history"
         const val MAX_RECENTS = 30
+        const val MAX_HISTORY = 500
     }
 }
