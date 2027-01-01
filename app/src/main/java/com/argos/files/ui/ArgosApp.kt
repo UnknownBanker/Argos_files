@@ -1,6 +1,8 @@
 package com.argos.files.ui
 
+import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -50,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.core.content.ContextCompat
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -65,7 +68,13 @@ fun ArgosApp(
     var currentFolder by remember { mutableStateOf<File?>(null) }
     var entries by remember { mutableStateOf<List<File>>(emptyList()) }
     var query by remember { mutableStateOf("") }
-    var accessGranted by remember { mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()) }
+    var accessGranted by remember {
+        mutableStateOf(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
+            else ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        )
+    }
     var permissionAttempted by remember { mutableStateOf(false) }
     var newFolderDialog by remember { mutableStateOf(false) }
     var newFolderName by remember { mutableStateOf("") }
@@ -87,27 +96,19 @@ fun ArgosApp(
         refresh(root)
     }
 
-    fun launchAccessSettings() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val appSettings = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                data = Uri.parse("package:${context.packageName}")
-            }
-            try {
-                context.startActivity(appSettings)
-            } catch (_: ActivityNotFoundException) {
-                context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-            }
-        } else {
-            errorMessage = "या Android आवृत्तीवर संपूर्ण शेअर्ड स्टोरेज प्रवेश उपलब्ध नाही."
-        }
-        permissionAttempted = true
-    }
-
     val accessSettingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
         accessGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
         if (accessGranted) openRoot()
+    }
+
+    val legacyPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        accessGranted = results.values.all { it }
+        if (accessGranted) openRoot()
+        else errorMessage = "फाइल्स पाहण्यासाठी स्टोरेज परवानगी आवश्यक आहे."
     }
 
     fun requestAccess() {
@@ -121,7 +122,9 @@ fun ArgosApp(
                 accessSettingsLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
             }
         } else {
-            launchAccessSettings()
+            legacyPermissionLauncher.launch(
+                arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            )
         }
         permissionAttempted = true
     }
@@ -135,7 +138,7 @@ fun ArgosApp(
                 requestAccess()
             }
         } else {
-            openRoot()
+            requestAccess()
         }
     }
 
