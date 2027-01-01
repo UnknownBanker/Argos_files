@@ -21,7 +21,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -31,21 +30,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.argos.files.data.FileEntry
-import com.argos.files.data.LocalFileRepository
 import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 @Composable
 fun CleanDashboard(
-    repository: LocalFileRepository,
     root: File,
+    largeFiles: List<FileEntry>,
+    isLoading: Boolean,
+    error: String?,
     onBrowse: () -> Unit,
     onOpenFolder: (File) -> Unit
 ) {
-    val result by produceState<Result<List<FileEntry>>?>(initialValue = null, repository, root) {
-        value = withContext(Dispatchers.IO) { runCatching { repository.largestFiles(root, 20) } }
-    }
     val storage = remember(root) {
         runCatching { StatFs(root.absolutePath).let { it.totalBytes to it.availableBytes } }.getOrNull()
     }
@@ -67,11 +62,11 @@ fun CleanDashboard(
         }
         Text("Large files", color = Color(0xFF202124), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         when {
-            result == null -> CircularProgressIndicator()
-            result!!.isFailure -> Text(result!!.exceptionOrNull()?.message ?: "Unable to scan storage.", color = androidx.compose.material3.MaterialTheme.colorScheme.error)
-            result!!.getOrNull().isNullOrEmpty() -> Text("No large files found.", color = Color(0xFF5F6368))
+            isLoading -> CircularProgressIndicator()
+            error != null -> Text(error, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+            largeFiles.isEmpty() -> Text("No large files found.", color = Color(0xFF5F6368))
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(result!!.getOrNull().orEmpty(), key = { it.path }) { entry ->
+                items(largeFiles, key = { it.path }) { entry ->
                     Surface(color = Color(0xFFF8F9FA), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Folder, contentDescription = null, tint = Color(0xFF5F6368), modifier = Modifier.size(22.dp))
