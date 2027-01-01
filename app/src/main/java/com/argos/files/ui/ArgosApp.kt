@@ -249,7 +249,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     val visibleEntries = remember(entries, query, showHidden, sort) {
         entries.asSequence()
             .filter { showHidden || !it.name.startsWith(".") }
-            .filter { it.name.contains(query, ignoreCase = true) }
+            .filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
             .let { sequence ->
                 when (sort) {
                     FileSort.NAME -> sequence.sortedWith(compareBy<FileEntry> { !it.isDirectory }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
