@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -481,7 +482,8 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                             modifier = Modifier.width(160.dp).clickable {
                                                 runCatching { recentRepository.record(recent.file) }
                                                 recentFiles = recentRepository.list()
-                                                openFile(context, recent.file)
+                                                if (isImageFile(recent.extension)) previewImage = recent.file
+                                                else openFile(context, recent.file)
                                             }
                                         ) {
                                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -507,12 +509,11 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                 } else if (entry.isDirectory) {
                                     currentDirectory = entry.file
                                     query = ""
-                                } else if (isImageFile(entry.extension)) {
-                                    previewImage = entry.file
                                 } else {
                                     runCatching { recentRepository.record(entry.file) }
                                     recentFiles = recentRepository.list()
-                                    openFile(context, entry.file)
+                                    if (isImageFile(entry.extension)) previewImage = entry.file
+                                    else openFile(context, entry.file)
                                 }
                             },
                             onLongClick = {
