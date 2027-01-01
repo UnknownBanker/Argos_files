@@ -52,6 +52,21 @@ class ArchiveRepositoryTest {
     }
 
     @Test
+    fun createsAndExtractsArchivesOnMountedExternalStorage() {
+        val externalRoot = Files.createTempDirectory("argos-archive-external-test").toFile()
+        try {
+            val source = File(externalRoot, "external.txt").apply { writeText("external archive") }
+            val externalRepository = ArchiveRepository({ root }, listOf(root, externalRoot))
+            val archive = externalRepository.createZip(listOf(source), externalRoot, "external-backup")
+            val extracted = externalRepository.extractToNewFolder(archive)
+
+            assertEquals("external archive", File(extracted, "external.txt").readText())
+        } finally {
+            externalRoot.deleteRecursively()
+        }
+    }
+
+    @Test
     fun rejectsZipSlipEntriesAndCleansPartialOutput() {
         val archive = File(root, "unsafe.zip")
         ZipOutputStream(archive.outputStream()).use { zip ->
