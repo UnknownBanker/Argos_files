@@ -292,8 +292,8 @@ private fun BrowseScreen(
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionHeading("Collections", " ")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CollectionTile("Starred", "Your favourites", Icons.Default.Star, Color(0xFFFFF7E0), Color(0xFFB06000), Modifier.weight(1f))
-                    CollectionTile("Safe folder", "Private files", Icons.Default.Lock, Color(0xFFE8F0FE), Blue, Modifier.weight(1f))
+                    CollectionTile("Starred", "Your favourites", Icons.Default.Star, Color(0xFFFFF7E0), Color(0xFFB06000), Modifier.weight(1f)) { onDestinationChange("Starred") }
+                    CollectionTile("Safe folder", "Private files", Icons.Default.Lock, Color(0xFFE8F0FE), Blue, Modifier.weight(1f)) { onDestinationChange("Safe folder") }
                 }
             }
         }
@@ -301,8 +301,8 @@ private fun BrowseScreen(
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionHeading("Storage devices", " ")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StorageTile("Internal storage", "Browse files", Icons.Default.PhoneAndroid, Modifier.weight(1f))
-                    StorageTile("Other storage", "USB and SD card", Icons.Default.SdStorage, Modifier.weight(1f))
+                    StorageTile("Internal storage", "Browse files", Icons.Default.PhoneAndroid, Modifier.weight(1f)) { onDestinationChange("Internal storage") }
+                    StorageTile("Other storage", "USB and SD card", Icons.Default.SdStorage, Modifier.weight(1f)) { onDestinationChange("Other storage") }
                 }
             }
         }
@@ -376,9 +376,12 @@ private fun CategoryTile(
 }
 
 @Composable
-private fun CollectionTile(title: String, subtitle: String, icon: ImageVector, tint: Color, iconTint: Color, modifier: Modifier = Modifier) {
+private fun CollectionTile(
+    title: String, subtitle: String, icon: ImageVector, tint: Color,
+    iconTint: Color, modifier: Modifier = Modifier, onClick: () -> Unit = {}
+) {
     Surface(
-        modifier = modifier.height(76.dp).clickable { },
+        modifier = modifier.height(76.dp).clickable(onClick = onClick),
         color = Color.White,
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.dp, Border)
@@ -396,9 +399,12 @@ private fun CollectionTile(title: String, subtitle: String, icon: ImageVector, t
 }
 
 @Composable
-private fun StorageTile(title: String, subtitle: String, icon: ImageVector, modifier: Modifier = Modifier) {
+private fun StorageTile(
+    title: String, subtitle: String, icon: ImageVector,
+    modifier: Modifier = Modifier, onClick: () -> Unit = {}
+) {
     Surface(
-        modifier = modifier.height(92.dp).clickable { },
+        modifier = modifier.height(92.dp).clickable(onClick = onClick),
         color = Color.White,
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.dp, Border)
