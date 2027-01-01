@@ -24,13 +24,22 @@ class RecentFilesRepository(
     fun replace(oldFile: File, newFile: File) {
         val oldPath = runCatching { oldFile.canonicalPath }.getOrNull() ?: return
         val newPath = runCatching { newFile.canonicalPath }.getOrNull() ?: return
-        val paths = loadPaths().map { if (it == oldPath) newPath else it }.distinct()
+        val oldPrefix = oldPath + File.separator
+        val paths = loadPaths().map { path ->
+            when {
+                path == oldPath -> newPath
+                path.startsWith(oldPrefix) -> newPath + path.removePrefix(oldPath)
+                else -> path
+            }
+        }.distinct()
         preferences.edit().putString(KEY_PATHS, JSONArray(paths.take(MAX_RECENTS)).toString()).apply()
     }
 
     fun remove(files: List<File>) {
-        val removed = files.mapNotNull { runCatching { it.canonicalPath }.getOrNull() }.toSet()
-        val paths = loadPaths().filterNot { it in removed }
+        val removed = files.mapNotNull { runCatching { it.canonicalPath }.getOrNull() }
+        val paths = loadPaths().filterNot { path ->
+            removed.any { path == it || path.startsWith(it + File.separator) }
+        }
         preferences.edit().putString(KEY_PATHS, JSONArray(paths).toString()).apply()
     }
 
