@@ -138,6 +138,7 @@ fun ArgosApp() {
     var searchQuery by remember { mutableStateOf("") }
     var recursiveSearchResults by remember { mutableStateOf<List<DocumentFile>>(emptyList()) }
     var isSearchingRecursively by remember { mutableStateOf(false) }
+    var recursiveSearchError by remember { mutableStateOf<String?>(null) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var sortOption by remember { mutableStateOf("Name") }
     var sortDescending by remember { mutableStateOf(false) }
@@ -155,13 +156,19 @@ fun ArgosApp() {
         val query = searchQuery.trim()
         if (folder == null || query.isEmpty()) {
             recursiveSearchResults = emptyList()
+            recursiveSearchError = null
             isSearchingRecursively = false
         } else {
             recursiveSearchResults = emptyList()
+            recursiveSearchError = null
             delay(250)
             isSearchingRecursively = true
             try {
                 recursiveSearchResults = searchFilesRecursively(folder, query)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                recursiveSearchError = error.message ?: "Unable to search this folder."
             } finally {
                 isSearchingRecursively = false
             }
@@ -1237,6 +1244,9 @@ fun ArgosApp() {
                     CircularProgressIndicator(modifier = Modifier.height(18.dp), strokeWidth = 2.dp)
                     Text("Searching subfolders…", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
+            recursiveSearchError?.let { message ->
+                Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             if (isWorking) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
