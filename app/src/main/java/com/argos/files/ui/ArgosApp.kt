@@ -250,6 +250,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var showHidden by remember { mutableStateOf(false) }
     var isGridView by remember { mutableStateOf(false) }
     var sort by remember { mutableStateOf(FileSort.NAME) }
+    var sortAscending by remember { mutableStateOf(true) }
     var refreshVersion by remember { mutableStateOf(0) }
     var menuOpen by remember { mutableStateOf(false) }
     var storageDialogOpen by remember { mutableStateOf(false) }
@@ -278,15 +279,24 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
 
     val starredPaths = remember(starredItems) { starredItems.map { it.path }.toSet() }
 
-    val visibleEntries = remember(entries, query, showHidden, sort) {
+    val visibleEntries = remember(entries, query, showHidden, sort, sortAscending) {
         entries.asSequence()
             .filter { showHidden || !it.name.startsWith(".") }
             .filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
             .let { sequence ->
                 when (sort) {
-                    FileSort.NAME -> sequence.sortedWith(compareBy<FileEntry> { !it.isDirectory }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-                    FileSort.MODIFIED -> sequence.sortedWith(compareBy<FileEntry> { !it.isDirectory }.thenByDescending { it.modifiedAt })
-                    FileSort.SIZE -> sequence.sortedWith(compareBy<FileEntry> { !it.isDirectory }.thenByDescending { it.sizeBytes })
+                    FileSort.NAME -> sequence.sortedWith(
+                        if (sortAscending) compareBy<FileEntry> { !it.isDirectory }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+                        else compareBy<FileEntry> { !it.isDirectory }.thenByDescending(String.CASE_INSENSITIVE_ORDER) { it.name }
+                    )
+                    FileSort.MODIFIED -> sequence.sortedWith(
+                        if (sortAscending) compareBy<FileEntry> { !it.isDirectory }.thenBy { it.modifiedAt }
+                        else compareBy<FileEntry> { !it.isDirectory }.thenByDescending { it.modifiedAt }
+                    )
+                    FileSort.SIZE -> sequence.sortedWith(
+                        if (sortAscending) compareBy<FileEntry> { !it.isDirectory }.thenBy { it.sizeBytes }
+                        else compareBy<FileEntry> { !it.isDirectory }.thenByDescending { it.sizeBytes }
+                    )
                 }
             }.toList()
     }
@@ -421,6 +431,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                         DropdownMenuItem(text = { Text("Sort by name") }, onClick = { sort = FileSort.NAME; menuOpen = false }, leadingIcon = { Icon(Icons.Default.Sort, null) })
                         DropdownMenuItem(text = { Text("Sort by modified") }, onClick = { sort = FileSort.MODIFIED; menuOpen = false })
                         DropdownMenuItem(text = { Text("Sort by size") }, onClick = { sort = FileSort.SIZE; menuOpen = false })
+                        DropdownMenuItem(text = { Text(if (sortAscending) "Descending order" else "Ascending order") }, onClick = { sortAscending = !sortAscending; menuOpen = false })
                         DropdownMenuItem(
                             text = { Text(if (isGridView) "List view" else "Grid view") },
                             onClick = { isGridView = !isGridView; menuOpen = false },
