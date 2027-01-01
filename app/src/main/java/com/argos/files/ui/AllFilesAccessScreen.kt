@@ -23,7 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
-/** Optional disclosure screen; SAF remains the default when broad access is not granted. */
+/** Optional disclosure screen; folder selection remains available without broad storage access. */
 @Composable
 fun AllFilesAccessScreen(
     onAccessGranted: () -> Unit,
@@ -48,9 +48,9 @@ fun AllFilesAccessScreen(
         Text("Full storage access")
         Text(
             "This optional access lets you manage files in shared storage on your device. " +
-                "Android requires special permission for this. If you do not grant it, Argos Files will continue to work with the SAF folder picker."
+                "Android requires special permission for this. If you do not grant it, Argos Files will continue to work with folders you choose."
         )
-        if (unavailable) Text("Permission settings could not be opened on this device. Continue with SAF.")
+        if (unavailable) Text("Permission settings could not be opened on this device. You can continue by choosing a folder.")
         Button(
             onClick = {
                 if (granted) {
@@ -70,7 +70,7 @@ fun AllFilesAccessScreen(
             modifier = Modifier.fillMaxWidth()
         ) { Text(if (granted) "Permission granted" else "Open system settings") }
         Button(onClick = onContinueWithSaf, modifier = Modifier.fillMaxWidth()) {
-            Text("Continue with SAF")
+            Text("Choose a folder instead")
         }
     }
 }
