@@ -68,6 +68,9 @@ Google Play treats `MANAGE_EXTERNAL_STORAGE` as a restricted permission. A file 
 
 ## Reference and licensing policy
 
+The uploaded reference-project and icon-archive findings are recorded in [`docs/REFERENCE_AUDIT.md`](docs/REFERENCE_AUDIT.md).
+
+
 Material Files, Amaze File Manager and Fossify File Manager are reference projects only. Their GPL-covered source code is not copied into this Apache-2.0 project. Third-party dependencies must be reviewed for license compatibility before adoption.
 
 ## Development status
