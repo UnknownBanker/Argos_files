@@ -28,18 +28,18 @@ class SafFileRepository(private val resolver: ContentResolver) : FileRepository 
     override suspend fun createFolder(parent: DocumentFile, name: String): FileItem = withContext(Dispatchers.IO) {
         ensureFolderWritable(parent)
         val safeName = validateFileName(name)
-        require(parent.listFiles().none { it.name.equals(safeName, true) }) { "या नावाची फाइल किंवा फोल्डर आधीपासून आहे." }
-        (parent.createDirectory(safeName) ?: error("फोल्डर तयार करता आला नाही.")).toFileItem()
+        require(parent.listFiles().none { it.name.equals(safeName, true) }) { "A file or folder with this name already exists." }
+        (parent.createDirectory(safeName) ?: error("Unable to create folder.")).toFileItem()
     }
 
     override suspend fun rename(item: DocumentFile, name: String): FileItem = withContext(Dispatchers.IO) {
         val safeName = validateFileName(name)
-        val parent = item.parentFile ?: error("या ठिकाणी नाव बदलता येत नाही.")
+        val parent = item.parentFile ?: error("This item cannot be renamed here.")
         ensureFolderWritable(parent)
         require(parent.listFiles().none { it.uri != item.uri && it.name.equals(safeName, true) }) {
-            "या नावाची फाइल किंवा फोल्डर आधीपासून आहे."
+            "A file or folder with this name already exists."
         }
-        check(item.renameTo(safeName)) { "नाव बदलता आले नाही. स्टोरेजची परवानगी तपासा." }
+        check(item.renameTo(safeName)) { "Unable to rename item. Check storage permissions." }
         (parent.findFile(safeName) ?: item).toFileItem()
     }
 
@@ -60,7 +60,7 @@ class SafFileRepository(private val resolver: ContentResolver) : FileRepository 
     }
 
     override suspend fun delete(item: DocumentFile) = withContext(Dispatchers.IO) {
-        check(item.delete()) { "फाइल हटवता आली नाही. स्टोरेजची परवानगी तपासा." }
+        check(item.delete()) { "Unable to delete file. Check storage permissions." }
         documents.remove(item.uri)
         Unit
     }
@@ -86,20 +86,20 @@ class SafFileRepository(private val resolver: ContentResolver) : FileRepository 
 
     private fun ensureFolderReadable(folder: DocumentFile) {
         check(folder.exists() && folder.isDirectory && folder.canRead()) {
-            "फोल्डर उपलब्ध नाही किंवा त्याची परवानगी रद्द झाली आहे."
+            "The folder is unavailable or its permission has been revoked."
         }
     }
 
     private fun ensureFolderWritable(folder: DocumentFile) {
         ensureFolderReadable(folder)
-        check(folder.canWrite()) { "या फोल्डरमध्ये बदल करण्याची परवानगी नाही." }
+        check(folder.canWrite()) { "You do not have permission to modify this folder." }
     }
 
     private fun DocumentFile.toFileItem(): FileItem {
         documents[uri] = this
         return FileItem(
             uri = uri,
-            name = name ?: "नाव नसलेली फाइल",
+            name = name ?: "Unnamed file",
             mimeType = type,
             sizeBytes = if (isDirectory) 0L else length().coerceAtLeast(0L),
             lastModified = lastModified().coerceAtLeast(0L),
