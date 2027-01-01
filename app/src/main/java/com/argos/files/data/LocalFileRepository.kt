@@ -79,8 +79,14 @@ class LocalFileRepository(
     }
 
     fun delete(targets: List<File>) {
-        targets.forEach { target ->
-            val original = requireItem(target)
+        require(targets.isNotEmpty()) { "Select at least one item." }
+        val requested = targets.map { requireItem(it) }
+        val originals = requested.filterNot { candidate ->
+            requested.any { parent ->
+                parent != candidate && candidate.toPath().startsWith(parent.toPath())
+            }
+        }
+        originals.forEach { original ->
             check(deleteRecursively(original)) { "Could not delete ${original.name}." }
         }
     }
@@ -147,7 +153,12 @@ class LocalFileRepository(
         destinationDirectory: File
     ): Pair<List<File>, File> {
         require(sources.isNotEmpty()) { "Select at least one item." }
-        val originals = sources.map { requireItem(it) }
+        val requested = sources.map { requireItem(it) }
+        val originals = requested.filterNot { candidate ->
+            requested.any { parent ->
+                parent != candidate && candidate.toPath().startsWith(parent.toPath())
+            }
+        }
         val destinationRoot = requireDirectory(destinationDirectory)
         require(originals.map { it.name }.distinct().size == originals.size) {
             "Selected items contain duplicate names."
