@@ -19,7 +19,12 @@ class ArchiveRepository(private val rootProvider: () -> File) {
         val archive = File(destination, if (safeName.endsWith(".zip", true)) safeName else "$safeName.zip")
         require(!archive.exists()) { "An archive with this name already exists." }
 
-        val safeSources = sources.map { requireItem(it) }
+        val requested = sources.map { requireItem(it) }
+        val safeSources = requested.filterNot { candidate ->
+            requested.any { parent ->
+                parent != candidate && candidate.toPath().startsWith(parent.toPath())
+            }
+        }
         require(safeSources.map { it.name }.distinct().size == safeSources.size) {
             "Selected items contain duplicate names."
         }
