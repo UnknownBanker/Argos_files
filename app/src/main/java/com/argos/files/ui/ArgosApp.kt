@@ -275,16 +275,16 @@ private fun BrowseScreen(
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 SectionHeading("Categories", "")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CategoryTile("Downloads", Icons.Default.Download, Color(0xFFE8F0FE), Blue, Modifier.weight(1f))
-                    CategoryTile("Images", Icons.Default.Image, Color(0xFFFCE8E6), Color(0xFFD93025), Modifier.weight(1f))
+                    CategoryTile("Downloads", Icons.Default.Download, Color(0xFFE8F0FE), Blue, Modifier.weight(1f)) { onDestinationChange("Downloads") }
+                    CategoryTile("Images", Icons.Default.Image, Color(0xFFFCE8E6), Color(0xFFD93025), Modifier.weight(1f)) { onDestinationChange("Images") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CategoryTile("Videos", Icons.Default.VideoFile, Color(0xFFF3E8FD), Color(0xFF9334E6), Modifier.weight(1f))
-                    CategoryTile("Audio", Icons.Default.AudioFile, Color(0xFFE6F4EA), Color(0xFF188038), Modifier.weight(1f))
+                    CategoryTile("Videos", Icons.Default.VideoFile, Color(0xFFF3E8FD), Color(0xFF9334E6), Modifier.weight(1f)) { onDestinationChange("Videos") }
+                    CategoryTile("Audio", Icons.Default.AudioFile, Color(0xFFE6F4EA), Color(0xFF188038), Modifier.weight(1f)) { onDestinationChange("Audio") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CategoryTile("Documents", Icons.Default.Description, Color(0xFFFFF7E0), Color(0xFFB06000), Modifier.weight(1f))
-                    CategoryTile("Apps", Icons.Default.Apps, Soft, Muted, Modifier.weight(1f))
+                    CategoryTile("Documents", Icons.Default.Description, Color(0xFFFFF7E0), Color(0xFFB06000), Modifier.weight(1f)) { onDestinationChange("Documents") }
+                    CategoryTile("Apps", Icons.Default.Apps, Soft, Muted, Modifier.weight(1f)) { onDestinationChange("Apps") }
                 }
             }
         }
@@ -350,9 +350,16 @@ private fun SectionHeading(title: String, action: String) {
 }
 
 @Composable
-private fun CategoryTile(title: String, icon: ImageVector, tint: Color, iconTint: Color, modifier: Modifier = Modifier) {
+private fun CategoryTile(
+    title: String,
+    icon: ImageVector,
+    tint: Color,
+    iconTint: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {}
+) {
     Surface(
-        modifier = modifier.height(68.dp).clickable { },
+        modifier = modifier.height(68.dp).clickable(onClick = onClick),
         color = Color.White,
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.dp, Border)
