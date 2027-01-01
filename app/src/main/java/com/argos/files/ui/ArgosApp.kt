@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DriveFileMove
@@ -72,6 +73,8 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -118,6 +121,7 @@ private val SurfaceTone = Color(0xFFF8F9FA)
 private val Line = Color(0xFFE8EAED)
 
 private enum class FileSort { NAME, MODIFIED, SIZE }
+private enum class MainTab { CLEAN, BROWSE, SHARE }
 
 @Composable
 fun ArgosApp() {
@@ -261,6 +265,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var previewPdf by remember { mutableStateOf<File?>(null) }
     var textEditorFile by remember { mutableStateOf<File?>(null) }
     var previewArchive by remember { mutableStateOf<File?>(null) }
+    var selectedTab by remember { mutableStateOf(MainTab.BROWSE) }
 
     LaunchedEffect(currentDirectory, refreshVersion, permissionCheck, query, showHidden, activeCategory) {
         viewModel.load(currentDirectory, query.trim(), showHidden, activeCategory)
@@ -294,8 +299,30 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
 
     Scaffold(
         containerColor = Color.White,
+        bottomBar = {
+            NavigationBar(containerColor = Color.White) {
+                NavigationBarItem(
+                    selected = selectedTab == MainTab.CLEAN,
+                    onClick = { selectedTab = MainTab.CLEAN },
+                    icon = { Icon(Icons.Default.CleaningServices, contentDescription = null) },
+                    label = { Text("Clean") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == MainTab.BROWSE,
+                    onClick = { selectedTab = MainTab.BROWSE },
+                    icon = { Icon(Icons.Default.Folder, contentDescription = null) },
+                    label = { Text("Browse") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == MainTab.SHARE,
+                    onClick = { selectedTab = MainTab.SHARE },
+                    icon = { Icon(Icons.Default.Share, contentDescription = null) },
+                    label = { Text("Share") }
+                )
+            }
+        },
         floatingActionButton = {
-            if (selectedPaths.isEmpty()) {
+            if (selectedTab == MainTab.BROWSE && selectedPaths.isEmpty()) {
                 Column(horizontalAlignment = Alignment.End) {
                     DropdownMenu(expanded = createMenuOpen, onDismissRequest = { createMenuOpen = false }) {
                         DropdownMenuItem(
@@ -316,6 +343,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
             }
         }
     ) { padding ->
+        if (selectedTab == MainTab.BROWSE) {
         Column(Modifier.fillMaxSize().background(Color.White).padding(padding)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 6.dp),
@@ -686,6 +714,25 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                             onBrowseArchive = { previewArchive = entry.file }
                         )
                     }
+                }
+            }
+        }
+        } else {
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                if (selectedTab == MainTab.CLEAN) {
+                    CleanDashboard(
+                        repository = activeRepository,
+                        root = root,
+                        onBrowse = { selectedTab = MainTab.BROWSE },
+                        onOpenFolder = { folder ->
+                            currentDirectory = folder
+                            activeCategory = null
+                            query = ""
+                            selectedTab = MainTab.BROWSE
+                        }
+                    )
+                } else {
+                    ShareDashboard(recentFiles = recentFiles, onShare = { shareFiles(context, listOf(it)) })
                 }
             }
         }
