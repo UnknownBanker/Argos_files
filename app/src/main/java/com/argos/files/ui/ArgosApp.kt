@@ -82,6 +82,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private fun formatBytes(bytes: Long): String {
@@ -132,6 +133,8 @@ fun ArgosApp() {
     var archiveSources by remember { mutableStateOf<List<DocumentFile>>(emptyList()) }
     var archiveName by remember { mutableStateOf("Archive") }
     var searchQuery by remember { mutableStateOf("") }
+    var recursiveSearchResults by remember { mutableStateOf<List<DocumentFile>>(emptyList()) }
+    var isSearchingRecursively by remember { mutableStateOf(false) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var sortOption by remember { mutableStateOf("Name") }
     var sortDescending by remember { mutableStateOf(false) }
@@ -144,11 +147,21 @@ fun ArgosApp() {
     var bookmarks by remember { mutableStateOf(FolderShortcutStore.load(context, "bookmarks")) }
     var recentFolders by remember { mutableStateOf(FolderShortcutStore.load(context, "recent")) }
     val selectedUris = remember { mutableStateListOf<String>() }
-    val visibleChildren = children.filter { file ->
+    LaunchedEffect(currentFolder?.uri, searchQuery) {
+        val folder = currentFolder
         val query = searchQuery.trim()
-        query.isEmpty() || file.name.orEmpty().contains(query, ignoreCase = true) ||
-            (file.type ?: "").contains(query, ignoreCase = true)
-    }.let { files ->
+        if (folder == null || query.isEmpty()) {
+            recursiveSearchResults = emptyList()
+            isSearchingRecursively = false
+        } else {
+            delay(250)
+            isSearchingRecursively = true
+            recursiveSearchResults = searchFilesRecursively(folder, query)
+            isSearchingRecursively = false
+        }
+    }
+
+    val visibleChildren = (if (searchQuery.isBlank()) children else recursiveSearchResults).let { files ->
         val comparator: Comparator<DocumentFile> = when (sortOption) {
             "Date modified" -> compareBy { it.lastModified() }
             "Size" -> compareBy { it.length() }
@@ -1143,8 +1156,18 @@ fun ArgosApp() {
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    label = { Text("Search this folder") }
+                    label = { Text("Search this folder and subfolders") }
                 )
+            }
+            if (isSearchingRecursively) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.height(18.dp), strokeWidth = 2.dp)
+                    Text("Searching subfolders…", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             if (isWorking) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
