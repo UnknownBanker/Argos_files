@@ -30,7 +30,7 @@ The project is a single Android application module:
 - Keep media queries read-only and separate from arbitrary file operations.
 - Keep full directory browsing, rename, copy, move and delete in the direct-filesystem path guarded by All files access.
 - Do not use the Storage Access Framework as a fallback.
-- The MediaStore data model and query repository are implemented; runtime permission UI and content-URI preview/player integration remain pending.
+- The MediaStore data model, query repository, category-specific runtime permission requests and a media-only Images/Videos/Audio screen are implemented. Selecting a media row delegates opening to an Android app with a temporary read grant. In-app content-URI image preview and Media3 playback remain pending.
 
 ## UI structure
 - Browse: storage summary, recent files, categories, directory listing, search, selection and file actions.
