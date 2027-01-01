@@ -107,6 +107,29 @@ class LocalFileRepositoryTest {
     }
 
     @Test
+    fun nestedSelectionCopiesOnlyTheSelectedParentFolder() {
+        val parent = File(root, "parent/child").apply { mkdirs() }
+        File(parent, "item.txt").writeText("data")
+        val destination = repository.createFolder(root, "destination")
+
+        val copied = repository.copyAll(listOf(parent.parentFile!!, parent), destination)
+
+        assertEquals(1, copied.size)
+        assertTrue(File(destination, "parent/child/item.txt").isFile)
+        assertFalse(File(destination, "child").exists())
+    }
+
+    @Test
+    fun nestedSelectionDeletesOnlyTheSelectedParentFolder() {
+        val child = File(root, "parent/child").apply { mkdirs() }
+        File(child, "item.txt").writeText("data")
+
+        repository.delete(listOf(child.parentFile!!, child))
+
+        assertFalse(child.parentFile!!.exists())
+    }
+
+    @Test
     fun batchCopyRejectsDuplicateNamesBeforeWritingAnything() {
         val first = File(root, "one/same.txt").apply { parentFile!!.mkdirs(); writeText("1") }
         val second = File(root, "two/same.txt").apply { parentFile!!.mkdirs(); writeText("2") }
