@@ -62,6 +62,7 @@ class SafFileRepository(private val resolver: ContentResolver) : FileRepository 
     override suspend fun delete(item: DocumentFile) = withContext(Dispatchers.IO) {
         check(item.delete()) { "फाइल हटवता आली नाही. स्टोरेजची परवानगी तपासा." }
         documents.remove(item.uri)
+        Unit
     }
 
     override suspend fun search(folder: DocumentFile, query: String, recursive: Boolean): List<FileItem> =
