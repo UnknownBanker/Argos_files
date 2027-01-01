@@ -170,9 +170,9 @@ class FileViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: SecurityException) {
-                _state.update { it.copy(isLoading = false, error = "स्टोरेजची परवानगी रद्द झाली आहे. फोल्डर पुन्हा निवडा.") }
+                _state.update { it.copy(isLoading = false, error = "Storage permission was revoked. Select the folder again.") }
             } catch (error: Exception) {
-                _state.update { it.copy(isLoading = false, error = error.message ?: "फोल्डर वाचता आला नाही.") }
+                _state.update { it.copy(isLoading = false, error = error.message ?: "Unable to read the folder.") }
             }
         }
     }
@@ -190,27 +190,27 @@ class FileViewModel(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            _state.update { it.copy(isLoading = false, error = error.message ?: "शोध पूर्ण करता आला नाही.") }
+            _state.update { it.copy(isLoading = false, error = error.message ?: "Unable to complete the search.") }
         }
     }
 
     private fun currentFolder(): DocumentFile =
-        _state.value.folderStack.lastOrNull() ?: error("आधी फोल्डर उघडा.")
+        _state.value.folderStack.lastOrNull() ?: error("Open a folder first.")
 
     private suspend fun document(uri: android.net.Uri): DocumentFile =
-        repository.resolve(uri) ?: error("फाइल उपलब्ध नाही किंवा परवानगी रद्द झाली आहे. फोल्डर पुन्हा उघडा.")
+        repository.resolve(uri) ?: error("The file is unavailable or its permission was revoked. Reopen the folder.")
 
     private fun runOperation(block: suspend () -> Unit) {
         viewModelScope.launch {
-            _state.update { it.copy(error = null, progress = 0f, progressLabel = "काम सुरू आहे…") }
+            _state.update { it.copy(error = null, progress = 0f, progressLabel = "Working…") }
             try {
                 withContext(Dispatchers.IO) { block() }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: SecurityException) {
-                _state.update { it.copy(error = "स्टोरेजची परवानगी रद्द झाली आहे. फोल्डर पुन्हा निवडा.") }
+                _state.update { it.copy(error = "Storage permission was revoked. Select the folder again.") }
             } catch (error: Exception) {
-                _state.update { it.copy(error = error.message ?: "काम पूर्ण करता आले नाही.") }
+                _state.update { it.copy(error = error.message ?: "Unable to complete the operation.") }
             } finally {
                 _state.update { it.copy(progress = null, progressLabel = null) }
             }
