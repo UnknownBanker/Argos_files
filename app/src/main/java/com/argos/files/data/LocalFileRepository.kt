@@ -86,6 +86,37 @@ class LocalFileRepository(
         return results.sortedWith(compareByDescending<FileEntry> { it.modifiedAt }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     }
 
+    fun largestFiles(directory: File, maxResults: Int = 20, includeHidden: Boolean = false): List<FileEntry> {
+        val start = requireDirectory(directory)
+        require(maxResults > 0) { "The result limit must be positive." }
+        val pending = ArrayDeque<File>()
+        val visited = HashSet<String>()
+        val largest = java.util.PriorityQueue<FileEntry>(compareBy { it.sizeBytes })
+        pending.add(start)
+
+        while (pending.isNotEmpty()) {
+            val current = pending.removeLast()
+            val canonical = runCatching { current.canonicalFile }.getOrNull() ?: continue
+            if (!isInsideStorage(canonical) || !visited.add(canonical.path)) continue
+            val children = runCatching { current.listFiles()?.toList() }.getOrNull() ?: continue
+            for (child in children) {
+                if (Files.isSymbolicLink(child.toPath())) continue
+                if (!includeHidden && child.name.startsWith(".")) continue
+                if (child.isDirectory) {
+                    pending.add(child)
+                } else if (child.isFile) {
+                    val entry = FileEntry(child)
+                    if (largest.size < maxResults) largest.add(entry)
+                    else if (entry.sizeBytes > largest.peek().sizeBytes) {
+                        largest.poll()
+                        largest.add(entry)
+                    }
+                }
+            }
+        }
+        return largest.toList().sortedWith(compareByDescending<FileEntry> { it.sizeBytes }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+    }
+
     fun createFolder(parent: File, name: String): File {
         val directory = requireDirectory(parent)
         val destination = File(directory, validateName(name))
