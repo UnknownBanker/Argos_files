@@ -924,6 +924,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     textEditorFile?.let { textFile ->
         TextEditorDialog(
             file = textFile,
+            allowedRoots = (storageLocations.map { it.root } + root).distinct(),
             onDismiss = { textEditorFile = null },
             onSaved = {
                 reload()
