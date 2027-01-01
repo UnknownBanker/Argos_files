@@ -150,7 +150,7 @@ fun ArgosApp() {
             }
         ) { insets ->
             when (selectedTab) {
-                0 -> CleanScreen(Modifier.padding(insets))
+                0 -> CleanScreen(Modifier.padding(insets)) { destination -> browseDestination = destination; selectedTab = 1 }
                 1 -> BrowseScreen(
                     modifier = Modifier.padding(insets),
                     destination = browseDestination,
@@ -460,7 +460,7 @@ private fun formatStorage(bytes: Long): String {
 }
 
 @Composable
-private fun CleanScreen(modifier: Modifier = Modifier) {
+private fun CleanScreen(modifier: Modifier = Modifier, onOpenDestination: (String) -> Unit = {}) {
     val storage = remember {
         runCatching {
             val stats = StatFs(Environment.getExternalStorageDirectory().absolutePath)
@@ -503,19 +503,19 @@ private fun CleanScreen(modifier: Modifier = Modifier) {
             }
         }
         item {
-            CleanupCard("Junk files", "Temporary files that can be safely removed.", "Review files", Icons.Default.DeleteOutline)
+            CleanupCard("Junk files", "Temporary files that can be safely removed.", "Review files", Icons.Default.DeleteOutline) { onOpenDestination("Junk files") }
         }
         item {
-            CleanupCard("Large files", "Find files that are taking up more space.", "Find files", Icons.Default.Folder)
+            CleanupCard("Large files", "Find files that are taking up more space.", "Find files", Icons.Default.Folder) { onOpenDestination("Large files") }
         }
         item {
-            CleanupCard("Duplicate files", "Review duplicate copies before removing them.", "Review duplicates", Icons.Default.Apps)
+            CleanupCard("Duplicate files", "Review duplicate copies before removing them.", "Review duplicates", Icons.Default.Apps) { onOpenDestination("Duplicate files") }
         }
     }
 }
 
 @Composable
-private fun CleanupCard(title: String, description: String, action: String, icon: ImageVector) {
+private fun CleanupCard(title: String, description: String, action: String, icon: ImageVector, onClick: () -> Unit = {}) {
     Surface(color = Color.White, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Border)) {
         Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -525,7 +525,7 @@ private fun CleanupCard(title: String, description: String, action: String, icon
                 Text(title, color = Ink, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 12.dp))
             }
             Text(description, color = Muted, style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick = { }, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp)) {
+            OutlinedButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp)) {
                 Text(action, color = Blue)
             }
         }
