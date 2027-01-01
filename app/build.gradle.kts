@@ -4,7 +4,11 @@ plugins {
 }
 android {
     namespace = "com.argos.files"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
     defaultConfig {
         applicationId = "com.argos.files"
         minSdk = 26
