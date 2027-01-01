@@ -26,6 +26,7 @@ import java.io.File
 import java.nio.channels.Channels
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.nio.file.OpenOption
 import java.nio.file.StandardOpenOption
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -49,7 +50,7 @@ fun TextEditorDialog(
             runCatching {
                 val safeFile = requireSafeEditableFile(file, allowedRoots)
                 require(safeFile.length() <= MAX_EDITABLE_BYTES) { "Files larger than 2 MB cannot be edited here." }
-                val readOptions = setOf(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)
+                val readOptions: Set<OpenOption> = setOf(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)
                 Files.newByteChannel(safeFile.toPath(), readOptions).use { channel ->
                     Channels.newInputStream(channel).use { input -> input.readBytes().toString(Charsets.UTF_8) }
                 }
@@ -91,7 +92,7 @@ fun TextEditorDialog(
                                 val result = withContext(Dispatchers.IO) {
                                     runCatching {
                                         val safeFile = requireSafeEditableFile(file, allowedRoots)
-                                        val options = setOf(
+                                        val options: Set<OpenOption> = setOf(
                                             StandardOpenOption.WRITE,
                                             StandardOpenOption.TRUNCATE_EXISTING,
                                             LinkOption.NOFOLLOW_LINKS
