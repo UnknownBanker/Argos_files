@@ -69,7 +69,7 @@
 - [x] Unit tests for filename normalization and invalid-name rejection.
 - [x] Unit tests for safe ZIP entry paths, traversal rejection and selected-entry matching.
 - [ ] Security and dependency/license audit.
-- [x] Align stable build tooling: AGP 9.5.3, Gradle 9.9.4, Kotlin 2.5.0, Compose BOM 2026.12.00, Core 1.20.0 and Lifecycle 2.11.1.
+- [x] Align stable build tooling: AGP 9.5.3, Gradle 9.9.4, Kotlin 2.5.0, Compose BOM 2026.12.00, Core 1.20.0, Lifecycle 2.11.1, compile SDK 37.2 and target SDK 37.
 - [ ] Accessibility and localization review.
 - [ ] Verify Debug APK workflow on GitHub Actions.
 - [ ] Verify APK SHA-256 checksum against downloaded artifact.
