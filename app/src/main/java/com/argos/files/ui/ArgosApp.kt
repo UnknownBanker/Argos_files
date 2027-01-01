@@ -1022,6 +1022,85 @@ private fun FileRow(
 }
 
 @Composable
+private fun FileGridItem(
+    entry: FileEntry,
+    modifier: Modifier,
+    selected: Boolean,
+    showParentPath: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    isStarred: Boolean,
+    onToggleStar: () -> Unit,
+    onRename: () -> Unit,
+    onDetails: () -> Unit,
+    onDelete: () -> Unit,
+    onShare: () -> Unit,
+    onCompress: () -> Unit,
+    onExtract: () -> Unit,
+    onBrowseArchive: () -> Unit
+) {
+    var menuOpen by remember(entry.path) { mutableStateOf(false) }
+    Surface(
+        color = if (selected) Color(0xFFE8F0FE) else Color.White,
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    color = if (entry.isDirectory) Color(0xFFE8F0FE) else SurfaceTone,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.size(42.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            if (entry.isDirectory) Icons.Default.Folder else fileIcon(entry.extension),
+                            contentDescription = null,
+                            tint = if (entry.isDirectory) Blue else Muted,
+                            modifier = Modifier.size(23.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                if (selected) {
+                    Icon(Icons.Default.Check, contentDescription = "Selected", tint = Blue)
+                } else {
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Item options", tint = Muted)
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            if (!entry.isDirectory) {
+                                DropdownMenuItem(text = { Text("Share") }, onClick = { menuOpen = false; onShare() })
+                            }
+                            if (!entry.isDirectory && entry.extension.equals("zip", ignoreCase = true)) {
+                                DropdownMenuItem(text = { Text("Browse archive") }, onClick = { menuOpen = false; onBrowseArchive() })
+                                DropdownMenuItem(text = { Text("Extract to folder") }, onClick = { menuOpen = false; onExtract() })
+                            } else {
+                                DropdownMenuItem(text = { Text("Compress to ZIP") }, onClick = { menuOpen = false; onCompress() })
+                            }
+                            DropdownMenuItem(text = { Text(if (isStarred) "Remove from Starred" else "Add to Starred") }, onClick = { menuOpen = false; onToggleStar() })
+                            DropdownMenuItem(text = { Text("Details") }, onClick = { menuOpen = false; onDetails() })
+                            DropdownMenuItem(text = { Text("Rename") }, onClick = { menuOpen = false; onRename() })
+                            DropdownMenuItem(text = { Text("Delete") }, onClick = { menuOpen = false; onDelete() })
+                        }
+                    }
+                }
+            }
+            Text(entry.name, color = Ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                if (showParentPath) entry.file.parent.orEmpty()
+                else if (entry.isDirectory) "Folder · ${formatDate(entry.modifiedAt)}" else formatBytes(entry.sizeBytes),
+                color = Muted,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 private fun EmptyState(title: String, message: String, onRetry: (() -> Unit)?) {
     Column(
         modifier = Modifier.fillMaxSize().padding(28.dp),
