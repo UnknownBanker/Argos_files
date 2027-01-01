@@ -140,6 +140,7 @@ fun ArgosApp() {
     var showStorageLocationsDialog by remember { mutableStateOf(false) }
     var showStorageUsageDialog by remember { mutableStateOf(false) }
     var archiveViewerFile by remember { mutableStateOf<DocumentFile?>(null) }
+    var previewFile by remember { mutableStateOf<DocumentFile?>(null) }
     var bookmarks by remember { mutableStateOf(FolderShortcutStore.load(context, "bookmarks")) }
     var recentFolders by remember { mutableStateOf(FolderShortcutStore.load(context, "recent")) }
     val selectedUris = remember { mutableStateListOf<String>() }
@@ -289,8 +290,16 @@ fun ArgosApp() {
     }
 
     fun openFile(file: DocumentFile) {
+        val mime = (file.type ?: "").lowercase(java.util.Locale.ROOT)
+        if (mime.startsWith("image/") || mime.startsWith("text/") ||
+            mime == "application/json" || file.name.orEmpty().endsWith(".json", ignoreCase = true)
+        ) {
+            previewFile = file
+            return
+        }
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(StorageAccessManager.shareableUri(context, file.uri), file.type ?: "*/*")
+            clipData = ClipData.newUri(context.contentResolver, file.name, StorageAccessManager.shareableUri(context, file.uri))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         try {
@@ -875,6 +884,7 @@ fun ArgosApp() {
     }
 
     FileDetailsDialog(file = detailsFile, onDismiss = { detailsFile = null })
+    previewFile?.let { file -> FilePreviewDialog(file = file, onDismiss = { previewFile = null }) }
 
     if (dialogFile != null) {
         val target = dialogFile!!
