@@ -251,9 +251,19 @@ class ArchiveRepository private constructor(
             }
         } else {
             zip.putNextEntry(ZipEntry(entryName).apply { time = source.lastModified() })
-            FileInputStream(source).use { it.copyTo(zip) }
+            FileInputStream(source).use { input ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    zip.write(buffer, 0, count)
+                    completed += count
+                    onProgress(completed.coerceAtMost(totalBytes), totalBytes)
+                }
+            }
             zip.closeEntry()
         }
+        return completed
     }
 
     private fun requireDirectory(directory: File): File {
