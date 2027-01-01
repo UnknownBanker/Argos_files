@@ -228,6 +228,8 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var refreshVersion by remember { mutableStateOf(0) }
     var menuOpen by remember { mutableStateOf(false) }
     var createDialog by remember { mutableStateOf(false) }
+    var createMenuOpen by remember { mutableStateOf(false) }
+    var createAsFile by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<File?>(null) }
     var deleteTargets by remember { mutableStateOf<List<File>>(emptyList()) }
     var nameInput by remember { mutableStateOf("") }
@@ -284,8 +286,22 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
         containerColor = Color.White,
         floatingActionButton = {
             if (selectedPaths.isEmpty()) {
-                FloatingActionButton(onClick = { nameInput = ""; createDialog = true }, containerColor = Blue, contentColor = Color.White) {
-                    Icon(Icons.Default.CreateNewFolder, contentDescription = "Create folder")
+                Column(horizontalAlignment = Alignment.End) {
+                    DropdownMenu(expanded = createMenuOpen, onDismissRequest = { createMenuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("New folder") },
+                            onClick = { createMenuOpen = false; createAsFile = false; nameInput = ""; createDialog = true },
+                            leadingIcon = { Icon(Icons.Default.CreateNewFolder, null) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("New file") },
+                            onClick = { createMenuOpen = false; createAsFile = true; nameInput = ""; createDialog = true },
+                            leadingIcon = { Icon(Icons.Default.InsertDriveFile, null) }
+                        )
+                    }
+                    FloatingActionButton(onClick = { createMenuOpen = true }, containerColor = Blue, contentColor = Color.White) {
+                        Icon(Icons.Default.CreateNewFolder, contentDescription = "Create")
+                    }
                 }
             }
         }
@@ -541,15 +557,18 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
 
     if (createDialog) {
         NameDialog(
-            title = "New folder",
-            label = "Folder name",
+            title = if (createAsFile) "New file" else "New folder",
+            label = if (createAsFile) "File name" else "Folder name",
             value = nameInput,
             onValueChange = { nameInput = it },
             onDismiss = { createDialog = false },
             onConfirm = {
                 val name = nameInput
                 createDialog = false
-                runOperation(block = { repository.createFolder(currentDirectory, name) })
+                runOperation(block = {
+                    if (createAsFile) repository.createFile(currentDirectory, name)
+                    else repository.createFolder(currentDirectory, name)
+                })
             }
         )
     }
