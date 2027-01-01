@@ -244,6 +244,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var createMenuOpen by remember { mutableStateOf(false) }
     var createAsFile by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<File?>(null) }
+    var detailsTarget by remember { mutableStateOf<File?>(null) }
     var deleteTargets by remember { mutableStateOf<List<File>>(emptyList()) }
     var nameInput by remember { mutableStateOf("") }
     var selectedPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -556,6 +557,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                 selectedPaths = if (selected) selectedPaths - entry.path else selectedPaths + entry.path
                             },
                             onRename = { nameInput = entry.name; renameTarget = entry.file },
+                            onDetails = { detailsTarget = entry.file },
                             onDelete = { deleteTargets = listOf(entry.file) },
                             onShare = { shareFiles(context, listOf(entry.file)) },
                             onCompress = {
@@ -628,6 +630,9 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
             }
         )
     }
+    detailsTarget?.let { target ->
+        FileDetailsDialog(file = target, onDismiss = { detailsTarget = null })
+    }
     renameTarget?.let { target ->
         NameDialog(
             title = "Rename",
@@ -676,6 +681,7 @@ private fun FileRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onRename: () -> Unit,
+    onDetails: () -> Unit,
     onDelete: () -> Unit,
     onShare: () -> Unit,
     onCompress: () -> Unit,
@@ -723,6 +729,7 @@ private fun FileRow(
                     } else {
                         DropdownMenuItem(text = { Text("Compress to ZIP") }, onClick = { menuOpen = false; onCompress() })
                     }
+                    DropdownMenuItem(text = { Text("Details") }, onClick = { menuOpen = false; onDetails() })
                     DropdownMenuItem(text = { Text("Rename") }, onClick = { menuOpen = false; onRename() })
                     DropdownMenuItem(text = { Text("Delete") }, onClick = { menuOpen = false; onDelete() })
                 }
@@ -979,5 +986,34 @@ private fun renderPdfPage(file: File, pageIndex: Int): Pair<Bitmap, Int> {
         } finally {
             renderer.close()
         }
+    }
+}
+
+
+@Composable
+private fun FileDetailsDialog(file: File, onDismiss: () -> Unit) {
+    val mimeType = android.webkit.MimeTypeMap.getSingleton()
+        .getMimeTypeFromExtension(file.extension.lowercase(Locale.ROOT)) ?: "Unknown"
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(file.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                DetailLine("Type", if (file.isDirectory) "Folder" else mimeType)
+                DetailLine("Size", if (file.isDirectory) "—" else formatBytes(file.length()))
+                DetailLine("Modified", formatDate(file.lastModified()))
+                DetailLine("Location", file.parent.orEmpty())
+                DetailLine("Path", file.absolutePath)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+    )
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, color = Muted, style = MaterialTheme.typography.labelSmall)
+        Text(value, color = Ink, style = MaterialTheme.typography.bodyMedium)
     }
 }
