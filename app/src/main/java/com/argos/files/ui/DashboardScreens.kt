@@ -36,20 +36,39 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.argos.files.data.FileEntry
+import com.argos.files.data.StorageAnalysis
+import com.argos.files.data.StorageAnalysisRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import java.io.File
 
 @Composable
 fun CleanDashboard(
     root: File,
+    storageRoots: List<File> = listOf(root),
     largeFiles: List<FileEntry>,
     isLoading: Boolean,
     error: String?,
     onBrowse: () -> Unit,
     onOpenFolder: (File) -> Unit
 ) {
-    val storage = remember(root) {
-        runCatching { StatFs(root.absolutePath).let { it.totalBytes to it.availableBytes } }.getOrNull()
+    var analysis by remember { mutableStateOf<StorageAnalysis?>(null) }
+    var analysisError by remember { mutableStateOf<String?>(null) }
+    var scanning by remember { mutableStateOf(false) }
+    LaunchedEffect(storageRoots) {
+        scanning = true
+        analysisError = null
+        val result = withContext(Dispatchers.IO) {
+            runCatching { StorageAnalysisRepository().analyze(storageRoots) }
+        }
+        analysis = result.getOrNull()
+        analysisError = result.exceptionOrNull()?.message
+        scanning = false
     }
+    val storage = analysis?.let { it.totalBytes to it.freeBytes }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text("Clean", color = Color(0xFF202124), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         storage?.let { (total, free) ->
@@ -66,17 +85,30 @@ fun CleanDashboard(
                         Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Color(0xFF1A73E8), CircleShape))
                     }
                     Text("${formatCleanBytes(free)} free of ${formatCleanBytes(total)}", color = Color(0xFF5F6368), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                    analysis?.roots?.forEach { volume ->
+                        Text("${volume.root.name.ifBlank { "Internal storage" }} · ${formatCleanBytes(volume.usedBytes)} used · ${formatCleanBytes(volume.freeBytes)} free", color = Color(0xFF5F6368), style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                    }
                     TextButton(onClick = onBrowse) { Text("Browse storage") }
                 }
             }
         }
-        Text("Large files", color = Color(0xFF202124), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text("Storage breakdown", color = Color(0xFF202124), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        if (scanning) CircularProgressIndicator()
+        analysisError?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+        analysis?.categories?.forEach { category ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("${category.label} · ${category.fileCount} files", color = Color(0xFF202124), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                Text(formatCleanBytes(category.bytes), color = Color(0xFF5F6368), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+            }
+        }
+        Text("Largest files", color = Color(0xFF202124), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        val displayedLargeFiles = analysis?.largestFiles ?: largeFiles
         when {
-            isLoading -> CircularProgressIndicator()
-            error != null -> Text(error, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
-            largeFiles.isEmpty() -> Text("No large files found.", color = Color(0xFF5F6368))
+            isLoading && analysis == null -> CircularProgressIndicator()
+            error != null && analysis == null -> Text(error, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+            displayedLargeFiles.isEmpty() -> Text("No large files found.", color = Color(0xFF5F6368))
             else -> LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(largeFiles, key = { it.path }) { entry ->
+                items(displayedLargeFiles, key = { it.path }) { entry ->
                     Surface(color = Color(0xFFF8F9FA), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.InsertDriveFile, contentDescription = null, tint = Color(0xFF5F6368), modifier = Modifier.size(22.dp))
