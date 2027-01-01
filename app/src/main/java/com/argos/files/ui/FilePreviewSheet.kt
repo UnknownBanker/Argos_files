@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -24,8 +23,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.core.content.ContextCompat
 import coil3.compose.AsyncImage
 import com.argos.files.data.StorageAccessManager
 import com.argos.files.domain.model.FileItem
@@ -48,7 +45,7 @@ fun FilePreviewSheet(item: FileItem, onDismiss: () -> Unit) {
             )
         }
         PreviewType.TEXT -> {
-            val textState = produceState<String?>(initialValue = null, item.uri) {
+            val textState = produceState<String?>(null, item.uri) {
                 value = withContext(Dispatchers.IO) { readTextPreview(context, item.uri) }
             }
             ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -59,21 +56,22 @@ fun FilePreviewSheet(item: FileItem, onDismiss: () -> Unit) {
                 }
             }
         }
-        PreviewType.EXTERNAL -> {
-            val opened = runCatching { openWithExternalApp(context, item.uri, item.mimeType) }.isSuccess
-            if (!opened) AlertDialog(
-                onDismissRequest = onDismiss,
-                title = { Text("फाइल उघडता आली नाही") },
-                text = { Text("या प्रकारची फाइल उघडणारे ॲप उपलब्ध नाही.") },
-                confirmButton = { TextButton(onClick = onDismiss) { Text("ठीक आहे") } }
-            ) else Dialog(onDismissRequest = onDismiss) {
-                Column(Modifier.padding(16.dp)) { Text("फाइल बाह्य ॲपमध्ये उघडली.") }
-            }
-        }
+        PreviewType.EXTERNAL -> AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(item.name) },
+            text = { Text("ही फाइल Android मधील उपलब्ध ॲपमध्ये उघडली जाईल.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching { openWithExternalApp(context, item.uri, item.mimeType) }
+                    onDismiss()
+                }) { Text("उघडा") }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text("रद्द करा") } }
+        )
     }
 }
 
-/** Builds and launches ACTION_VIEW with a narrowly granted read URI. */
+/** Builds and launches ACTION_VIEW with a read-only URI grant. */
 fun openWithExternalApp(context: Context, source: Uri, mimeType: String?) {
     val safeUri = StorageAccessManager.shareableUri(context, source)
     val intent = Intent(Intent.ACTION_VIEW).apply {
