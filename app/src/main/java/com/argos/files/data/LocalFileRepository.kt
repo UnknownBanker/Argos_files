@@ -257,7 +257,7 @@ class LocalFileRepository(
     }
 
     private fun isInsideStorage(file: File): Boolean =
-        file == storageRoot || file.toPath().startsWith(storageRoot.toPath())
+        storageRoots.any { root -> file == root || file.toPath().startsWith(root.toPath()) }
 
     private fun copyRecursively(source: File, destination: File) {
         if (source.isDirectory) {
