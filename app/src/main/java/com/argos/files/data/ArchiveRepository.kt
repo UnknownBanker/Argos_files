@@ -60,10 +60,12 @@ class ArchiveRepository(private val rootProvider: () -> File) {
         }
         return ZipFile(source).use { zip ->
             val entries = zip.entries()
+            val names = HashSet<String>()
             buildList {
                 while (entries.hasMoreElements()) {
                     val entry = entries.nextElement()
                     if (entry.name.isNotBlank()) {
+                        require(names.add(entry.name)) { "This archive contains duplicate entry names." }
                         add(ArchiveEntry(entry.name, entry.isDirectory, entry.size, entry.compressedSize))
                     }
                 }
