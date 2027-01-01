@@ -37,6 +37,18 @@ class LocalFileRepositoryTest {
     }
 
     @Test
+    fun searchesFilesByCategoryAcrossSubfolders() {
+        val nested = File(root, "pictures/holiday").apply { mkdirs() }
+        File(nested, "photo.jpg").writeText("image")
+        File(nested, "notes.txt").writeText("text")
+        File(root, "cover.png").writeText("image")
+
+        val results = repository.searchByExtensions(root, FileCategory.IMAGES.extensions)
+
+        assertEquals(setOf("photo.jpg", "cover.png"), results.map { it.name }.toSet())
+    }
+
+    @Test
     fun createsEmptyFile() {
         val created = repository.createFile(root, "notes.txt")
 
