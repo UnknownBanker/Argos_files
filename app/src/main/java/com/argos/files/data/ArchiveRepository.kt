@@ -8,6 +8,14 @@ import java.io.FileOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import java.util.zip.ZipFile
+
+data class ArchiveEntry(
+    val name: String,
+    val isDirectory: Boolean,
+    val sizeBytes: Long,
+    val compressedSizeBytes: Long
+)
 
 class ArchiveRepository(private val rootProvider: () -> File) {
     private val root: File get() = rootProvider().canonicalFile
@@ -43,6 +51,62 @@ class ArchiveRepository(private val rootProvider: () -> File) {
             throw error
         }
         return archive
+    }
+
+    fun listEntries(archive: File): List<ArchiveEntry> {
+        val source = requireItem(archive)
+        require(source.isFile && source.extension.equals("zip", ignoreCase = true)) {
+            "Select a ZIP archive."
+        }
+        return ZipFile(source).use { zip ->
+            val entries = zip.entries()
+            buildList {
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    if (entry.name.isNotBlank()) {
+                        add(ArchiveEntry(entry.name, entry.isDirectory, entry.size, entry.compressedSize))
+                    }
+                }
+            }.sortedWith(compareBy<ArchiveEntry> { !it.isDirectory }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+        }
+    }
+
+    fun extractEntry(archive: File, entryName: String, destinationDirectory: File): File {
+        val source = requireItem(archive)
+        val destinationRoot = requireDirectory(destinationDirectory)
+        return ZipFile(source).use { zip ->
+            val entry = zip.getEntry(entryName) ?: throw IllegalArgumentException("This archive entry no longer exists.")
+            val output = File(destinationRoot, entry.name).canonicalFile
+            require(output != destinationRoot && output.toPath().startsWith(destinationRoot.toPath())) {
+                "The archive contains an unsafe file path."
+            }
+            require(!output.exists()) { "An item with this name already exists." }
+            if (entry.isDirectory) {
+                check(output.mkdirs()) { "Could not create the extracted folder." }
+            } else {
+                val parent = output.parentFile ?: throw IllegalArgumentException("Invalid archive entry.")
+                check(parent.isDirectory || parent.mkdirs()) { "Could not create an extracted folder." }
+                try {
+                    zip.getInputStream(entry).use { input ->
+                        FileOutputStream(output).use { target ->
+                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                            var total = 0L
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= MAX_UNCOMPRESSED_BYTES) { "The archive entry is too large to extract." }
+                                target.write(buffer, 0, count)
+                            }
+                        }
+                    }
+                } catch (failure: Exception) {
+                    output.delete()
+                    throw failure
+                }
+            }
+            output
+        }
     }
 
     fun extractToNewFolder(archive: File): File {
