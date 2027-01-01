@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -61,6 +62,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.VideoFile
+import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.Divider
@@ -246,6 +248,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var activeCategory by remember { mutableStateOf<FileCategory?>(null) }
     var searchOpen by remember { mutableStateOf(false) }
     var showHidden by remember { mutableStateOf(false) }
+    var isGridView by remember { mutableStateOf(false) }
     var sort by remember { mutableStateOf(FileSort.NAME) }
     var refreshVersion by remember { mutableStateOf(0) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -418,6 +421,11 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                         DropdownMenuItem(text = { Text("Sort by name") }, onClick = { sort = FileSort.NAME; menuOpen = false }, leadingIcon = { Icon(Icons.Default.Sort, null) })
                         DropdownMenuItem(text = { Text("Sort by modified") }, onClick = { sort = FileSort.MODIFIED; menuOpen = false })
                         DropdownMenuItem(text = { Text("Sort by size") }, onClick = { sort = FileSort.SIZE; menuOpen = false })
+                        DropdownMenuItem(
+                            text = { Text(if (isGridView) "List view" else "Grid view") },
+                            onClick = { isGridView = !isGridView; menuOpen = false },
+                            leadingIcon = { Icon(if (isGridView) Icons.Default.ViewList else Icons.Default.GridView, null) }
+                        )
                         DropdownMenuItem(text = { Text(if (showHidden) "Hide hidden files" else "Show hidden files") }, onClick = { showHidden = !showHidden; menuOpen = false })
                         if (storageLocations.size > 1) {
                             DropdownMenuItem(
