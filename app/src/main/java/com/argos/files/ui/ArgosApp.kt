@@ -216,7 +216,7 @@ private fun PermissionScreen(onRequest: () -> Unit) {
 @Composable
 private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     val context = LocalContext.current
-    val storageLocations = remember(context) { StorageLocationRepository(context).listLocations() }
+    var storageLocations by remember(context) { mutableStateOf(StorageLocationRepository(context).listLocations()) }
     var currentRoot by remember { mutableStateOf(repository.storageRoot) }
     val root = currentRoot
     val currentStorageLabel = storageLocations.firstOrNull { it.root == root }?.label ?: "Storage"
@@ -389,7 +389,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                 leadingIcon = { Icon(Icons.Default.Storage, null) }
                             )
                         }
-                        DropdownMenuItem(text = { Text("Refresh") }, onClick = { reload(); menuOpen = false }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
+                        DropdownMenuItem(text = { Text("Refresh") }, onClick = { storageLocations = StorageLocationRepository(context).listLocations(); reload(); menuOpen = false }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
                     }
                 }
             }
