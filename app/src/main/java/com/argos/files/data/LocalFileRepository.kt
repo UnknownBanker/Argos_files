@@ -248,10 +248,10 @@ class LocalFileRepository(
 
     private fun requireItem(file: File): File {
         val absolute = file.absoluteFile.toPath().normalize()
-        require(absolute.startsWith(storageRoot.toPath())) { "The selected item is outside shared storage." }
+        require(storageRoots.any { absolute.startsWith(it.toPath()) }) { "The selected item is outside shared storage." }
         require(!Files.isSymbolicLink(file.toPath())) { "Symbolic links are not supported." }
         val safe = file.canonicalFile
-        require(safe != storageRoot && isInsideStorage(safe)) { "This item cannot be changed." }
+        require(storageRoots.none { safe == it } && isInsideStorage(safe)) { "A storage root cannot be changed or deleted." }
         require(safe.exists()) { "The item no longer exists." }
         return safe
     }
