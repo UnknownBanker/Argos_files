@@ -1,5 +1,6 @@
 package com.argos.files.domain.repository
 
+import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import com.argos.files.domain.model.FileItem
 
@@ -7,6 +8,9 @@ import com.argos.files.domain.model.FileItem
 interface FileRepository {
     /** Lists one directory and returns immutable metadata snapshots. */
     suspend fun list(folder: DocumentFile): List<FileItem>
+
+    /** Resolves a previously listed SAF item while retaining its provider-specific document handle. */
+    suspend fun resolve(uri: Uri): DocumentFile?
 
     /** Creates a directory with a collision-safe name and returns its metadata. */
     suspend fun createFolder(parent: DocumentFile, name: String): FileItem
