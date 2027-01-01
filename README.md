@@ -72,4 +72,6 @@ Material Files, Amaze File Manager and Fossify File Manager are reference projec
 
 ## Development status
 
-The direct-filesystem baseline, core browsing operations, storage analysis, archive operations and media tools are implemented in the development branch. The Browse UI still requires screenshot-based tuning against the supplied Files by Google reference. A Debug APK workflow succeeded on commit `ca1130f`; the later UI commit `6cad592` has not yet been rebuilt. Quality checks and device-level validation on the current branch head remain outstanding.
+The direct-filesystem baseline, core browsing operations, storage analysis, archive operations and media tools are implemented on the development branch. The Browse UI still requires screenshot-based tuning against the supplied Files by Google reference.
+
+The latest branch head is `2770609`. The most recent successful Debug APK workflow is for commit `ca1130f`; that APK does **not** contain the subsequent UI, documentation, archive-progress and media-player changes. No successful Debug APK build or Quality Checks run has yet been verified for `2770609`. Dependency/license review and physical-device validation on the current branch head also remain outstanding.
