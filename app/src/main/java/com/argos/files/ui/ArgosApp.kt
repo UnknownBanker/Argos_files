@@ -283,10 +283,6 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
         viewModel.load(currentDirectory, query.trim(), showHidden, activeCategory)
         selectedPaths = emptySet()
     }
-    LaunchedEffect(viewModel, selectedTab, root) {
-        if (selectedTab == MainTab.CLEAN) viewModel.loadLargestFiles(root)
-    }
-
     val starredPaths = remember(starredItems) { starredItems.map { it.path }.toSet() }
 
     val visibleEntries = remember(entries, query, showHidden, sort, sortAscending) {
