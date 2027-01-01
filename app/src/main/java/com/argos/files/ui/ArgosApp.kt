@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.StatFs
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -344,6 +345,32 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                         DropdownMenuItem(text = { Text("Sort by size") }, onClick = { sort = FileSort.SIZE; menuOpen = false })
                         DropdownMenuItem(text = { Text(if (showHidden) "Hide hidden files" else "Show hidden files") }, onClick = { showHidden = !showHidden; menuOpen = false })
                         DropdownMenuItem(text = { Text("Refresh") }, onClick = { reload(); menuOpen = false }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
+                    }
+                }
+            }
+
+            if (currentDirectory == root && query.isBlank() && selectedPaths.isEmpty()) {
+                val storage = remember(root, refreshVersion) {
+                    runCatching {
+                        StatFs(root.absolutePath).let { it.totalBytes to it.availableBytes }
+                    }.getOrNull()
+                }
+                storage?.let { (total, free) ->
+                    val used = (total - free).coerceAtLeast(0L)
+                    val fraction = if (total > 0L) (used.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Storage", color = Ink, style = MaterialTheme.typography.titleSmall)
+                            Spacer(Modifier.weight(1f))
+                            Text("${formatBytes(used)} used", color = Muted, style = MaterialTheme.typography.labelSmall)
+                        }
+                        Box(Modifier.fillMaxWidth().height(6.dp).background(Line, CircleShape)) {
+                            Box(Modifier.fillMaxWidth(fraction).fillMaxSize().background(Blue, CircleShape))
+                        }
+                        Text("${formatBytes(free)} free of ${formatBytes(total)}", color = Muted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
