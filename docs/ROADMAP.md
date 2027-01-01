@@ -18,6 +18,8 @@
 - [x] Redesign list and grid items with consistent icon surfaces, subtle outlines and clearer selection states.
 - [ ] Add dedicated home, recent-files and storage-overview destinations with full navigation.
 - [x] Add in-browser folder creation with name validation, collision checks and IO-thread execution.
+- [x] Add a Settings dialog with persistent light/dark appearance preference and storage shortcuts.
+- [x] Add a coordinated dark Material 3 color scheme.
 - [x] Standardize user-facing application strings to English across the active and reusable screens.
 
 ## Core file management
