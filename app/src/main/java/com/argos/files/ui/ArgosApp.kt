@@ -11,6 +11,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,6 +64,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -300,6 +303,35 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                         DropdownMenuItem(text = { Text("Sort by size") }, onClick = { sort = FileSort.SIZE; menuOpen = false })
                         DropdownMenuItem(text = { Text(if (showHidden) "Hide hidden files" else "Show hidden files") }, onClick = { showHidden = !showHidden; menuOpen = false })
                         DropdownMenuItem(text = { Text("Refresh") }, onClick = { reload(); menuOpen = false }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
+                    }
+                }
+            }
+
+            val breadcrumbSegments = currentDirectory.relativeTo(root).path
+                .split(File.separatorChar).filter { it.isNotBlank() }
+            if (selectedPaths.isEmpty()) {
+                var breadcrumbPath = root
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Internal storage",
+                        color = if (breadcrumbSegments.isEmpty()) Blue else Muted,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.clickable { currentDirectory = root }
+                    )
+                    breadcrumbSegments.forEach { segment ->
+                        Text("  /  ", color = Muted, style = MaterialTheme.typography.labelSmall)
+                        breadcrumbPath = File(breadcrumbPath, segment)
+                        val destination = breadcrumbPath
+                        Text(
+                            segment,
+                            color = if (destination == currentDirectory) Blue else Muted,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.clickable { currentDirectory = destination }
+                        )
                     }
                 }
             }
