@@ -28,14 +28,14 @@
 - [x] User-selectable conflict actions to replace existing items safely or keep both.
 - [x] Skip existing conflicting items recursively during folder copy and move, preserving skipped source entries during moves.
 - [ ] Richer per-item error UI.
-- [x] Search/filter within the currently open folder by name and MIME type.
+- [x] Search/filter within the currently open folder and recursively through its subfolders by name and MIME type (debounced, depth-limited and result-capped).
 - [x] Sort folders and files by name, modified date, size or type, in ascending or descending order.
 - [x] Switch between adaptive grid and compact list file views.
 - [x] Extract reusable grid/list item UI into dedicated UI components.
 - [x] Centralize file/folder context actions in one reusable component.
 - [x] Move folder listing, navigation stack and loading/error state into a ViewModel and repository.
 - [x] Extract file details, conflict and batch-delete dialogs into reusable UI components.
-- [ ] Search across folders and recent locations.
+- [ ] Search across bookmarked and recent locations.
 - [x] Persistent folder bookmarks and a recent-folder list, resolved through the persisted SAF tree grant.
 - [ ] Multi-tab navigation.
 
