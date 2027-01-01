@@ -21,15 +21,15 @@ An Android file manager built with Kotlin, Jetpack Compose and Material Design 3
 - Debounced recursive name search with hidden-file filtering and a bounded result set.
 - Create empty files and folders, rename, delete, inspect properties, multi-select, copy and move.
 - In-app sampled image preview, bounded UTF-8 text editor, and local audio/video playback using AndroidX Media3; PDFs and other unsupported formats open through Android intents using a configured `FileProvider`.
-- Clean dashboard with live storage usage and bounded largest-file review.
+- Clean dashboard with live multi-volume storage usage, recursive category size/count breakdown and the largest files across mounted roots.
 - Share dashboard backed by real recent-file history.
 - Timestamped file history with up to 500 opened files and a clear-history action.
 - Single-file and multi-file sharing through URI-granted `FileProvider` links.
 - ZIP creation, archive browsing and selective/full extraction with traversal protection, entry-count and expanded-size limits.
 - MVVM browser state using AndroidX ViewModel and StateFlow.
-- Filesystem operations run off the main thread.
+- Filesystem operations run off the main thread with byte-level determinate progress for copy, move, ZIP creation and extraction.
 - Path containment checks and symbolic-link safeguards in the repository.
-- Unit tests for listing, recursive search, categories, folder/file creation, rename, batch copy/move, deletion, ZIP round-trips, Zip Slip protection, path boundaries and media file-type detection.
+- Unit tests for listing, recursive search, categories, folder/file creation, rename, batch copy/move, determinate operation progress, multi-volume storage analysis, deletion, ZIP round-trips, ZIP progress, Zip Slip protection, path boundaries and media file-type detection.
 
 ## Build environment
 
@@ -72,4 +72,4 @@ Material Files, Amaze File Manager and Fossify File Manager are reference projec
 
 ## Development status
 
-The direct-filesystem baseline and core browsing operations are implemented. File details include recursive folder size, file/folder counts and read/write access metadata. Detailed storage analysis, determinate background-operation progress, broader automated tests and full UI comparison against the supplied Files by Google APK remain to be completed. Build, lint, unit-test and real-device validation have not yet been performed in this environment.
+The direct-filesystem baseline and core browsing operations are implemented. File details include recursive folder size, file/folder counts and read/write access metadata. Detailed storage analysis, determinate progress for copy/move/ZIP operations and additional automated test coverage have been implemented. A pixel-level comparison against the supplied Files by Google APK and build, lint, unit-test and real-device validation remain outstanding. Build, lint, unit-test and real-device validation have not yet been performed in this environment.
