@@ -154,10 +154,14 @@ fun ArgosApp() {
             recursiveSearchResults = emptyList()
             isSearchingRecursively = false
         } else {
+            recursiveSearchResults = emptyList()
             delay(250)
             isSearchingRecursively = true
-            recursiveSearchResults = searchFilesRecursively(folder, query)
-            isSearchingRecursively = false
+            try {
+                recursiveSearchResults = searchFilesRecursively(folder, query)
+            } finally {
+                isSearchingRecursively = false
+            }
         }
     }
 
