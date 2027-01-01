@@ -338,7 +338,8 @@ fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     fun openFile(file: DocumentFile) {
         val mime = (file.type ?: "").lowercase(java.util.Locale.ROOT)
         if (mime.startsWith("image/") || mime.startsWith("text/") ||
-            mime == "application/json" || file.name.orEmpty().endsWith(".json", ignoreCase = true)
+            mime == "application/json" || file.name.orEmpty().endsWith(".json", ignoreCase = true) ||
+            mime == "application/pdf" || file.name.orEmpty().endsWith(".pdf", ignoreCase = true)
         ) {
             previewFile = file
             return
