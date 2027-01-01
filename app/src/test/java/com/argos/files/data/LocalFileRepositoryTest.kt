@@ -130,6 +130,26 @@ class LocalFileRepositoryTest {
     }
 
     @Test
+    fun copiesAndMovesBetweenMountedStorageRoots() {
+        val externalRoot = Files.createTempDirectory("argos-external-test").toFile()
+        try {
+            val source = File(externalRoot, "external.txt").apply { writeText("external data") }
+            val crossStorageRepository = LocalFileRepository({ root }) { listOf(root, externalRoot) }
+            val copyDestination = repository.createFolder(root, "external-copy")
+            val copied = crossStorageRepository.copyAll(listOf(source), copyDestination)
+            assertEquals("external data", copied.single().readText())
+            assertTrue(source.exists())
+
+            val moveDestination = repository.createFolder(root, "external-move")
+            val moved = crossStorageRepository.moveAll(listOf(source), moveDestination)
+            assertEquals("external data", moved.single().readText())
+            assertFalse(source.exists())
+        } finally {
+            externalRoot.deleteRecursivelyForTest()
+        }
+    }
+
+    @Test
     fun nestedSelectionCopiesOnlyTheSelectedParentFolder() {
         val parent = File(root, "parent/child").apply { mkdirs() }
         File(parent, "item.txt").writeText("data")
