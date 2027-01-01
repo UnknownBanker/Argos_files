@@ -7,7 +7,7 @@ import java.nio.file.Files
 
 class RecentFilesRepository(
     context: Context,
-    private val rootProvider: () -> File,
+    rootProvider: () -> File,
     private val allowedRoots: List<File> = listOf(rootProvider())
 ) {
     private val preferences = context.getSharedPreferences("argos_recent_files", Context.MODE_PRIVATE)
