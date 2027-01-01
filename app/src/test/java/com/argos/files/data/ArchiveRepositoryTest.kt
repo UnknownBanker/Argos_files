@@ -67,7 +67,7 @@ class ArchiveRepositoryTest {
     }
 
     @Test
-    fun zipCreationAndExtractionReportByteProgress() {
+    fun zipCreationAndExtractionReportMonotonicByteProgress() {
         val source = File(root, "progress-source.bin").apply { writeBytes(ByteArray(4096)) }
         val zipUpdates = mutableListOf<Pair<Long, Long>>()
         val archive = repository.createZip(listOf(source), root, "progress") { done, total ->
@@ -75,14 +75,20 @@ class ArchiveRepositoryTest {
         }
         assertTrue(zipUpdates.isNotEmpty())
         assertEquals(4096L, zipUpdates.last().first)
+        assertTrue(zipUpdates.all { it.first in 0L..it.second })
+        assertTrue(zipUpdates.zipWithNext().all { (previous, next) ->
+            next.first >= previous.first && next.second == previous.second
+        })
 
         val extractUpdates = mutableListOf<Pair<Long, Long>>()
         repository.extractToNewFolder(archive) { done, total -> extractUpdates += done to total }
         assertTrue(extractUpdates.isNotEmpty())
         assertEquals(extractUpdates.last().second, extractUpdates.last().first)
+        assertTrue(extractUpdates.all { it.first in 0L..it.second })
+        assertTrue(extractUpdates.zipWithNext().all { (previous, next) ->
+            next.first >= previous.first && next.second == previous.second
+        })
     }
-
-
 
     @Test
     fun rejectsZipSlipEntriesAndCleansPartialOutput() {
