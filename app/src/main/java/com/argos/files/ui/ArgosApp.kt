@@ -1170,8 +1170,8 @@ private fun categoryIcon(category: FileCategory) = when (category) {
 
 private fun fileIcon(extension: String) = when (extension) {
     "jpg", "jpeg", "png", "gif", "webp", "heic", "bmp", "svg" -> Icons.Default.Image
-    "mp4", "mkv", "mov", "webm", "avi" -> Icons.Default.VideoFile
-    "mp3", "m4a", "wav", "ogg", "flac", "aac" -> Icons.Default.AudioFile
+    "mp4", "mkv", "mov", "webm", "avi", "3gp", "m4v", "ts" -> Icons.Default.VideoFile
+    "mp3", "m4a", "wav", "ogg", "flac", "aac", "opus", "amr", "mid", "midi" -> Icons.Default.AudioFile
     "zip", "rar", "7z", "tar", "gz" -> Icons.Default.Archive
     "pdf", "doc", "docx", "txt", "rtf", "xls", "xlsx", "ppt", "pptx", "csv", "md", "markdown", "log", "json", "xml", "yaml", "yml", "ini", "conf", "properties", "html", "css", "js", "kt", "java", "sh" -> Icons.Default.Description
     else -> Icons.Default.InsertDriveFile
