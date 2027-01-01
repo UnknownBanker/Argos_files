@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Check
@@ -89,6 +90,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.argos.files.data.ArchiveRepository
 import com.argos.files.data.FileEntry
 import com.argos.files.data.LocalFileRepository
 import kotlinx.coroutines.Dispatchers
@@ -210,6 +212,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val root = remember { repository.storageRoot }
+    val archiveRepository = remember { ArchiveRepository { repository.storageRoot } }
     var currentDirectory by remember { mutableStateOf(root) }
     var entries by remember { mutableStateOf<List<FileEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -313,6 +316,11 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                     }
                 }
                 if (selectedPaths.isNotEmpty()) {
+                    IconButton(onClick = {
+                        val sources = entries.filter { it.path in selectedPaths }.map { it.file }
+                        selectedPaths = emptySet()
+                        runOperation(block = { archiveRepository.createZip(sources, currentDirectory, "Archive") })
+                    }) { Icon(Icons.Default.Archive, contentDescription = "Compress selected", tint = Ink) }
                     IconButton(onClick = {
                         transferFiles = entries.filter { it.path in selectedPaths }.map { it.file }
                         transferMode = "Copy"
@@ -446,7 +454,15 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                 selectedPaths = if (selected) selectedPaths - entry.path else selectedPaths + entry.path
                             },
                             onRename = { nameInput = entry.name; renameTarget = entry.file },
-                            onDelete = { deleteTargets = listOf(entry.file) }
+                            onDelete = { deleteTargets = listOf(entry.file) },
+                            onCompress = {
+                                runOperation(block = {
+                                    archiveRepository.createZip(listOf(entry.file), currentDirectory, entry.file.nameWithoutExtension)
+                                })
+                            },
+                            onExtract = {
+                                runOperation(block = { archiveRepository.extractToNewFolder(entry.file) })
+                            }
                         )
                     }
                 }
@@ -513,7 +529,9 @@ private fun FileRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onRename: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onCompress: () -> Unit,
+    onExtract: () -> Unit
 ) {
     var menuOpen by remember(entry.path) { mutableStateOf(false) }
     Row(
@@ -551,6 +569,11 @@ private fun FileRow(
             Box {
                 IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Item options", tint = Muted) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    if (entry.extension.equals("zip", ignoreCase = true)) {
+                        DropdownMenuItem(text = { Text("Extract here") }, onClick = { menuOpen = false; onExtract() })
+                    } else {
+                        DropdownMenuItem(text = { Text("Compress to ZIP") }, onClick = { menuOpen = false; onCompress() })
+                    }
                     DropdownMenuItem(text = { Text("Rename") }, onClick = { menuOpen = false; onRename() })
                     DropdownMenuItem(text = { Text("Delete") }, onClick = { menuOpen = false; onDelete() })
                 }
