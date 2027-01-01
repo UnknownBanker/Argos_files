@@ -36,7 +36,7 @@ internal fun FilePreviewDialog(file: DocumentFile, onDismiss: () -> Unit) {
     val isImage = mime.startsWith("image/")
     var text by remember(file.uri) { mutableStateOf<String?>(null) }
     var loading by remember(file.uri) { mutableStateOf(!isImage) }
-    var error by remember(file.uri) { mutableStateOf<String?>(null) }
+    var errorText by remember(file.uri) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(file.uri, isImage) {
         if (!isImage) {
@@ -44,12 +44,20 @@ internal fun FilePreviewDialog(file: DocumentFile, onDismiss: () -> Unit) {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     context.contentResolver.openInputStream(file.uri)?.use { input ->
-                        val bytes = input.readNBytes(256 * 1024)
-                        bytes.toString(Charsets.UTF_8)
-                    } ?: error("Unable to read this file.")
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8 * 1024)
+                        var remaining = 256 * 1024
+                        while (remaining > 0) {
+                            val count = input.read(buffer, 0, minOf(buffer.size, remaining))
+                            if (count <= 0) break
+                            output.write(buffer, 0, count)
+                            remaining -= count
+                        }
+                        output.toByteArray().toString(Charsets.UTF_8)
+                    } ?: throw java.io.IOException("Unable to read this file.")
                 }
             }
-            result.onSuccess { text = it }.onFailure { error = it.message ?: "Unable to preview this file." }
+            result.onSuccess { text = it }.onFailure { errorText = it.message ?: "Unable to preview this file." }
             loading = false
         }
     }
@@ -67,7 +75,7 @@ internal fun FilePreviewDialog(file: DocumentFile, onDismiss: () -> Unit) {
                 loading -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
+                errorText != null -> Text(errorText!!, color = MaterialTheme.colorScheme.error)
                 else -> Column(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
