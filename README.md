@@ -39,6 +39,7 @@ The version catalog currently pins:
 - Kotlin 2.5.0
 - Jetpack Compose BOM 2026.12.00
 - AndroidX Lifecycle 2.11.1 (ViewModel + Compose)
+- AndroidX Media3 1.11.2 (local audio/video playback)
 - Android compile SDK 37.2; target SDK 37; minimum SDK 26
 
 ## Build locally
