@@ -349,12 +349,16 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                         transferFiles = entries.filter { it.path in selectedPaths }.map { it.file }
                         transferMode = "Copy"
                         selectedPaths = emptySet()
+                        query = ""
+                        searchOpen = false
                         currentDirectory = root
                     }) { Icon(Icons.Default.ContentCopy, contentDescription = "Copy selected", tint = Ink) }
                     IconButton(onClick = {
                         transferFiles = entries.filter { it.path in selectedPaths }.map { it.file }
                         transferMode = "Move"
                         selectedPaths = emptySet()
+                        query = ""
+                        searchOpen = false
                         currentDirectory = root
                     }) { Icon(Icons.Default.DriveFileMove, contentDescription = "Move selected", tint = Ink) }
                     IconButton(onClick = { deleteTargets = entries.filter { it.path in selectedPaths }.map { it.file } }) {
