@@ -511,7 +511,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
             when {
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
                 error != null -> EmptyState("Unable to open folder", error!!, onRetry = ::reload)
-                visibleEntries.isEmpty() && !(currentDirectory == root && query.isBlank() && activeCategory == null && (recentFiles.isNotEmpty() || starredItems.isNotEmpty())) -> EmptyState(
+                visibleEntries.isEmpty() && !(currentDirectory == root && query.isBlank() && activeCategory == null) -> EmptyState(
                     if (query.isEmpty()) "This folder is empty" else "No matching files",
                     if (query.isEmpty()) "Create a folder or copy files here to get started." else "Try a different search.",
                     onRetry = null
@@ -893,6 +893,14 @@ private fun NameDialog(
         confirmButton = { TextButton(onClick = onConfirm, enabled = value.isNotBlank()) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
+}
+
+private fun categoryIcon(category: FileCategory) = when (category) {
+    FileCategory.IMAGES -> Icons.Default.Image
+    FileCategory.VIDEOS -> Icons.Default.VideoFile
+    FileCategory.AUDIO -> Icons.Default.AudioFile
+    FileCategory.DOCUMENTS -> Icons.Default.Description
+    FileCategory.APKS -> Icons.Default.Android
 }
 
 private fun fileIcon(extension: String) = when (extension) {
