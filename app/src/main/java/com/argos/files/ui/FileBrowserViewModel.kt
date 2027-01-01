@@ -22,6 +22,9 @@ data class FileBrowserUiState(
     val entries: List<FileEntry> = emptyList(),
     val isLoading: Boolean = true,
     val isOperating: Boolean = false,
+    val isScanningLargeFiles: Boolean = false,
+    val largeFiles: List<FileEntry> = emptyList(),
+    val largeFilesError: String? = null,
     val error: String? = null,
     val operationError: String? = null
 )
@@ -56,6 +59,22 @@ class FileBrowserViewModel(
             } catch (failure: Exception) {
                 mutableState.update {
                     it.copy(entries = emptyList(), isLoading = false, error = failure.message ?: "Unable to read this folder.")
+                }
+            }
+        }
+    }
+
+    fun loadLargestFiles(directory: File, maxResults: Int = 20) {
+        viewModelScope.launch {
+            mutableState.update { it.copy(isScanningLargeFiles = true, largeFilesError = null) }
+            try {
+                val files = withContext(Dispatchers.IO) { repository.largestFiles(directory, maxResults) }
+                mutableState.update { it.copy(largeFiles = files, isScanningLargeFiles = false) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                mutableState.update {
+                    it.copy(largeFiles = emptyList(), isScanningLargeFiles = false, largeFilesError = failure.message ?: "Unable to scan storage.")
                 }
             }
         }
