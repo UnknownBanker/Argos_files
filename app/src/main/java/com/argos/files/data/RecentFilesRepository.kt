@@ -1,0 +1,47 @@
+package com.argos.files.data
+
+import android.content.Context
+import org.json.JSONArray
+import java.io.File
+import java.nio.file.Files
+
+class RecentFilesRepository(
+    context: Context,
+    private val rootProvider: () -> File
+) {
+    private val preferences = context.getSharedPreferences("argos_recent_files", Context.MODE_PRIVATE)
+
+    fun record(file: File) {
+        val safe = file.canonicalFile
+        require(safe.isFile && isInsideStorage(safe) && !Files.isSymbolicLink(file.toPath())) {
+            "Only files inside shared storage can be added to recents."
+        }
+        val paths = loadPaths().filterNot { it == safe.path }.toMutableList()
+        paths.add(0, safe.path)
+        preferences.edit().putString(KEY_PATHS, JSONArray(paths.take(MAX_RECENTS)).toString()).apply()
+    }
+
+    fun list(): List<FileEntry> = loadPaths().mapNotNull { path ->
+        runCatching {
+            val file = File(path).canonicalFile
+            if (isInsideStorage(file) && file.isFile && !Files.isSymbolicLink(File(path).toPath())) {
+                FileEntry(file)
+            } else null
+        }.getOrNull()
+    }
+
+    private fun loadPaths(): List<String> = runCatching {
+        val json = JSONArray(preferences.getString(KEY_PATHS, "[]"))
+        (0 until json.length()).mapNotNull { index -> json.optString(index).takeIf { it.isNotBlank() } }
+    }.getOrDefault(emptyList())
+
+    private fun isInsideStorage(file: File): Boolean {
+        val root = rootProvider().canonicalFile
+        return file == root || file.toPath().startsWith(root.toPath())
+    }
+
+    private companion object {
+        const val KEY_PATHS = "paths"
+        const val MAX_RECENTS = 30
+    }
+}
