@@ -227,7 +227,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     val root = currentRoot
     val currentStorageLabel = storageLocations.firstOrNull { it.root == root }?.label ?: "Storage"
     val activeRepository = remember(root, storageLocations) {
-        LocalFileRepository(rootProvider = { root }, allowedRoots = storageLocations.map { it.root })
+        LocalFileRepository(rootProvider = { root }, allowedRoots = (storageLocations.map { it.root } + root).distinct())
     }
     val viewModel: FileBrowserViewModel = viewModel(
         key = root.absolutePath + storageLocations.joinToString(separator = "|") { it.root.absolutePath },
