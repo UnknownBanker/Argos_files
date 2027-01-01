@@ -10,20 +10,23 @@ An Android file manager built with Kotlin, Jetpack Compose and Material Design 3
 - License: Apache License 2.0
 - Minimum Android version: Android 8.0 (API 26)
 
-## Current implementation
+## Implemented baseline
 
-- Direct filesystem access; direct filesystem access without document-provider integration.
-- On Android 11+, checks All files access at launch and opens Android's app-specific special-access settings when permission is missing.
-- After access is granted, opens the primary shared internal storage root directly.
-- Lists folders before files and supports folder navigation, name filtering, refresh and folder creation.
-- Opens files through Android intents using the app's FileProvider.
-- Material 3 interface with light and dark theme support.
-- Manual GitHub Actions workflows.
-- Dedicated Debug APK workflow with SHA-256 checksum.
+- Direct shared-filesystem browsing through `java.io.File`.
+- Android 11+ all-files access status check and system-settings permission handoff.
+- Folder navigation with clickable storage breadcrumbs.
+- Real directory contents; no fabricated recent-file entries.
+- Folder-first listing, name/modified/size sorting and hidden-file visibility.
+- Current-folder name filtering.
+- Create folder, rename, delete, multi-select, copy and move.
+- Open files through Android intents using a configured `FileProvider`.
+- Filesystem operations run off the main thread.
+- Path containment checks and symbolic-link safeguards in the repository.
+- Unit tests for listing, folder creation, rename, copy, move, deletion and path boundaries.
 
 ## Build environment
 
-The project uses the toolchain pinned in the version catalog:
+The version catalog currently pins:
 
 - Android Gradle Plugin 9.5.3
 - Gradle 9.9.4
@@ -46,11 +49,11 @@ Generate its checksum with:
 sha256sum app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## Storage access
+## Storage access notes
 
-On Android 11 and newer, Argos Files requires Android's special **All files access** permission for direct shared-storage browsing. The app sends the user to the system settings screen; only the user can grant the permission. Android continues to restrict other apps' private data directories.
+On Android 11 and newer, Argos Files requires Android's special **All files access** permission for broad shared-storage browsing. The app opens the system settings page; only the device user can grant this permission.
 
-This project has no document-tree selection or alternate folder-grant flow. Android versions before Android 11 use the legacy storage permission path; their scoped-storage limitations still apply.
+Android 10 applies scoped-storage behavior to this modern target SDK, so legacy read/write permission does not provide unrestricted filesystem access there. Android versions before Android 10 use the legacy storage permission path. Android continues to restrict other apps' private data directories.
 
 Google Play treats `MANAGE_EXTERNAL_STORAGE` as a restricted permission. A file manager may qualify as a core use case, but the required Play Console declaration and approval must be completed before publishing with this permission.
 
@@ -60,4 +63,4 @@ Material Files, Amaze File Manager and Fossify File Manager are reference projec
 
 ## Development status
 
-The current implementation is a fresh direct-filesystem baseline. Build, runtime permission flow and real-device behavior still require validation. Further file-management features will be implemented on this direct filesystem architecture.
+The direct-filesystem baseline and core browsing operations are implemented. Recursive search, viewers, archive workflows, bookmarks, recents/history, storage analysis, background operation progress, broader automated tests and full UI comparison against the supplied Files by Google APK remain to be completed. Build, lint, unit-test and real-device validation have not yet been performed in this environment.
