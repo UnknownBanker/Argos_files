@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.VideoFile
@@ -314,6 +315,9 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                 }
                 if (selectedPaths.isNotEmpty()) {
                     IconButton(onClick = {
+                        shareFiles(context, entries.filter { it.path in selectedPaths }.map { it.file })
+                    }) { Icon(Icons.Default.Share, contentDescription = "Share selected", tint = Ink) }
+                    IconButton(onClick = {
                         val sources = entries.filter { it.path in selectedPaths }.map { it.file }
                         selectedPaths = emptySet()
                         runOperation(block = { archiveRepository.createZip(sources, currentDirectory, "Archive") })
@@ -478,6 +482,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                             },
                             onRename = { nameInput = entry.name; renameTarget = entry.file },
                             onDelete = { deleteTargets = listOf(entry.file) },
+                            onShare = { shareFiles(context, listOf(entry.file)) },
                             onCompress = {
                                 runOperation(block = {
                                     archiveRepository.createZip(listOf(entry.file), currentDirectory, entry.file.nameWithoutExtension)
@@ -553,6 +558,7 @@ private fun FileRow(
     onLongClick: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    onShare: () -> Unit,
     onCompress: () -> Unit,
     onExtract: () -> Unit
 ) {
@@ -592,6 +598,7 @@ private fun FileRow(
             Box {
                 IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Item options", tint = Muted) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(text = { Text("Share") }, onClick = { menuOpen = false; onShare() })
                     if (entry.extension.equals("zip", ignoreCase = true)) {
                         DropdownMenuItem(text = { Text("Extract here") }, onClick = { menuOpen = false; onExtract() })
                     } else {
@@ -732,4 +739,30 @@ private fun decodePreviewBitmap(file: File): Bitmap? {
         file.absolutePath,
         BitmapFactory.Options().apply { inSampleSize = sampleSize }
     )
+}
+
+
+private fun shareFiles(context: android.content.Context, files: List<File>) {
+    if (files.isEmpty()) return
+    runCatching {
+        val uris = ArrayList<Uri>(files.size)
+        files.forEach { file ->
+            uris += FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        }
+        val intent = if (uris.size == 1) {
+            Intent(Intent.ACTION_SEND).apply {
+                type = android.webkit.MimeTypeMap.getSingleton()
+                    .getMimeTypeFromExtension(files.first().extension.lowercase(Locale.ROOT)) ?: "*/*"
+                putExtra(Intent.EXTRA_STREAM, uris.first())
+            }
+        } else {
+            Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                type = "*/*"
+                putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            }
+        }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(Intent.createChooser(intent, "Share files"))
+    }.onFailure {
+        Toast.makeText(context, "Unable to share the selected files", Toast.LENGTH_SHORT).show()
+    }
 }
