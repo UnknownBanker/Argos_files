@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.InsertDriveFile
@@ -569,9 +570,20 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                     color = SurfaceTone,
                                     shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier.width(112.dp).clickable {
-                                        activeCategory = category
-                                        currentDirectory = root
                                         query = ""
+                                        if (category == FileCategory.DOWNLOADS) {
+                                            val downloads = File(root, "Download")
+                                            if (downloads.isDirectory) {
+                                                currentDirectory = downloads
+                                                activeCategory = null
+                                            } else {
+                                                currentDirectory = root
+                                                activeCategory = category
+                                            }
+                                        } else {
+                                            currentDirectory = root
+                                            activeCategory = category
+                                        }
                                     }
                                 ) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -896,6 +908,7 @@ private fun NameDialog(
 }
 
 private fun categoryIcon(category: FileCategory) = when (category) {
+    FileCategory.DOWNLOADS -> Icons.Default.Download
     FileCategory.IMAGES -> Icons.Default.Image
     FileCategory.VIDEOS -> Icons.Default.VideoFile
     FileCategory.AUDIO -> Icons.Default.AudioFile
