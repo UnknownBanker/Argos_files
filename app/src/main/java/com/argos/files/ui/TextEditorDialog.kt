@@ -23,6 +23,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import java.io.File
+import java.nio.channels.Channels
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.StandardOpenOption
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -30,6 +34,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun TextEditorDialog(
     file: File,
+    allowedRoots: List<File>,
     onDismiss: () -> Unit,
     onSaved: () -> Unit
 ) {
@@ -42,9 +47,9 @@ fun TextEditorDialog(
     LaunchedEffect(file) {
         val result = withContext(Dispatchers.IO) {
             runCatching {
-                require(file.isFile) { "This file is no longer available." }
-                require(file.length() <= MAX_EDITABLE_BYTES) { "Files larger than 2 MB cannot be edited here." }
-                file.readText(Charsets.UTF_8)
+                val safeFile = requireSafeEditableFile(file, allowedRoots)
+                require(safeFile.length() <= MAX_EDITABLE_BYTES) { "Files larger than 2 MB cannot be edited here." }
+                safeFile.readText(Charsets.UTF_8)
             }
         }
         result.onSuccess { content = it }.onFailure { loadError = it.message ?: "Unable to read this file." }
@@ -82,8 +87,17 @@ fun TextEditorDialog(
                             scope.launch {
                                 val result = withContext(Dispatchers.IO) {
                                     runCatching {
-                                        require(file.isFile) { "This file is no longer available." }
-                                        file.writeText(updated, Charsets.UTF_8)
+                                        val safeFile = requireSafeEditableFile(file, allowedRoots)
+                                        val options = setOf(
+                                            StandardOpenOption.WRITE,
+                                            StandardOpenOption.TRUNCATE_EXISTING,
+                                            LinkOption.NOFOLLOW_LINKS
+                                        )
+                                        Files.newByteChannel(safeFile.toPath(), options).use { channel ->
+                                            Channels.newOutputStream(channel).use { output ->
+                                                output.write(updated.toByteArray(Charsets.UTF_8))
+                                            }
+                                        }
                                     }
                                 }
                                 saving = false
@@ -104,3 +118,13 @@ fun TextEditorDialog(
 }
 
 private const val MAX_EDITABLE_BYTES = 2L * 1024 * 1024
+
+
+private fun requireSafeEditableFile(file: File, allowedRoots: List<File>): File {
+    require(!Files.isSymbolicLink(file.toPath())) { "Symbolic links cannot be edited." }
+    val canonical = file.canonicalFile
+    val allowed = allowedRoots.map { it.canonicalFile.toPath() }
+    require(allowed.any { canonical.toPath().startsWith(it) }) { "This file is outside shared storage." }
+    require(canonical.isFile) { "This file is no longer available." }
+    return canonical
+}
