@@ -69,7 +69,9 @@ class LocalFileRepository(
 
     fun rename(source: File, newName: String): File {
         val original = requireItem(source)
-        val destination = File(original.parentFile ?: storageRoot, validateName(newName))
+        val safeName = validateName(newName)
+        if (safeName == original.name) return original
+        val destination = File(original.parentFile ?: storageRoot, safeName)
         require(!destination.exists()) { "An item with this name already exists." }
         check(original.renameTo(destination)) { "Could not rename this item." }
         return destination
