@@ -517,6 +517,42 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                     onRetry = null
                 )
                 else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    if (currentDirectory == root && query.isBlank() && activeCategory == null && recentFiles.isNotEmpty()) {
+                        item(key = "recent-files") {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("Recently opened", color = Ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 20.dp))
+                                LazyRow(
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    items(recentFiles, key = { it.path }) { recent ->
+                                        Surface(
+                                            color = SurfaceTone,
+                                            shape = RoundedCornerShape(14.dp),
+                                            modifier = Modifier.width(160.dp).clickable {
+                                                runCatching { recentRepository.record(recent.file) }
+                                                recentFiles = recentRepository.list()
+                                                when {
+                                                    isImageFile(recent.extension) -> previewImage = recent.file
+                                                    recent.extension == "pdf" -> previewPdf = recent.file
+                                                    else -> openFile(context, recent.file)
+                                                }
+                                            }
+                                        ) {
+                                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                Icon(fileIcon(recent.extension), contentDescription = null, tint = Blue)
+                                                Text(recent.name, color = Ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(recent.file.parent.orEmpty(), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (currentDirectory == root && query.isBlank() && activeCategory == null && selectedPaths.isEmpty()) {
                 item(key = "file-categories") {
                     Column(
@@ -578,42 +614,6 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                                 Icon(fileIcon(starred.extension), contentDescription = null, tint = Blue)
                                                 Text(starred.name, color = Ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                 Text(starred.file.parent.orEmpty(), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (currentDirectory == root && query.isBlank() && activeCategory == null && recentFiles.isNotEmpty()) {
-                        item(key = "recent-files") {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Text("Recently opened", color = Ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 20.dp))
-                                LazyRow(
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    items(recentFiles, key = { it.path }) { recent ->
-                                        Surface(
-                                            color = SurfaceTone,
-                                            shape = RoundedCornerShape(14.dp),
-                                            modifier = Modifier.width(160.dp).clickable {
-                                                runCatching { recentRepository.record(recent.file) }
-                                                recentFiles = recentRepository.list()
-                                                when {
-                                                    isImageFile(recent.extension) -> previewImage = recent.file
-                                                    recent.extension == "pdf" -> previewPdf = recent.file
-                                                    else -> openFile(context, recent.file)
-                                                }
-                                            }
-                                        ) {
-                                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                                Icon(fileIcon(recent.extension), contentDescription = null, tint = Blue)
-                                                Text(recent.name, color = Ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text(recent.file.parent.orEmpty(), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
                                         }
                                     }
