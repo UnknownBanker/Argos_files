@@ -17,6 +17,8 @@
 - [x] Replace generic storage onboarding with a clear English empty state and direct folder-picker action.
 - [x] Redesign list and grid items with consistent icon surfaces, subtle outlines and clearer selection states.
 - [ ] Add dedicated home, recent-files and storage-overview destinations with full navigation.
+- [x] Add in-browser folder creation with name validation, collision checks and IO-thread execution.
+- [x] Standardize user-facing application strings to English across the active and reusable screens.
 
 ## Core file management
 - [x] Basic file and folder details (MIME type, size, modified time and access flags); advanced sorting/filtering remains.
@@ -42,6 +44,7 @@
 - [x] Move folder listing, navigation stack and loading/error state into a ViewModel and repository.
 - [x] Extract file details, conflict and batch-delete dialogs into reusable UI components.
 - [ ] Search across bookmarked and recent locations.
+- [x] Apply multi-select copy, move, share, archive and delete actions to the currently visible search results.
 - [x] Persistent folder bookmarks and a recent-folder list, resolved through the persisted SAF tree grant.
 - [ ] Multi-tab navigation.
 
@@ -58,6 +61,7 @@
 
 ## Validation and delivery
 - [ ] Complete unit, UI and integration tests.
+- [x] Add unit coverage for recursive-search name/MIME matching, case folding, blank queries and Unicode names.
 - [x] Unit tests for filename normalization and invalid-name rejection.
 - [x] Unit tests for safe ZIP entry paths, traversal rejection and selected-entry matching.
 - [ ] Security and dependency/license audit.
