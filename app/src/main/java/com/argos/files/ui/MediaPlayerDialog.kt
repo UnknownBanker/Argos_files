@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -47,6 +48,8 @@ fun MediaPlayerDialog(file: File, onDismiss: () -> Unit) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val player = remember(context, file) {
         ExoPlayer.Builder(context).build().apply {
+            setAudioAttributes(AudioAttributes.DEFAULT, true)
+            setHandleAudioBecomingNoisy(true)
             setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
         }
     }
