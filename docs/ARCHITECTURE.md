@@ -1,33 +1,38 @@
 # Argos Files — Architecture
 
 ## Principles
-
-- Use direct filesystem paths for shared-storage access.
+- Use direct filesystem paths for shared-storage access; do not use Storage Access Framework/document-tree browsing.
 - Keep UI, file operations and storage access responsibilities separated.
 - Run filesystem enumeration and I/O away from the main thread.
 - Validate paths and names; handle failures without silently losing data.
 - Keep dependencies minimal and license-compatible with Apache-2.0 distribution.
 
 ## Module boundaries
-
 The project is a single Android application module:
+- `ui/`: Jetpack Compose screens, navigation and Material 3 components.
+- `data/`: direct filesystem access, storage discovery, recent files, bookmarks and archive operations.
+- `domain/`: introduce reusable operation rules/models here when they grow beyond the current data/UI responsibilities.
 
-- `ui/`: Jetpack Compose screens and Material 3 components.
-- `data/`: direct filesystem access and file operations.
-- `domain/`: reusable file-operation rules and models when needed.
+## Storage access
+1. On Android 11+, check `Environment.isExternalStorageManager()`.
+2. If access is missing, send the user to this app's All files access settings page; the user grants access in Android settings.
+3. On Android 8–9, use the legacy runtime read/write storage permission path.
+4. Browse shared storage through `java.io.File` and canonical-path containment checks.
+5. Discover mounted storage roots and restrict operations to explicitly allowed roots.
+6. Do not use document-tree pickers, content-tree grants or alternate SAF permission flows.
+7. Do not claim access to other apps' private data directories.
+8. Avoid following symbolic links during recursive traversal.
+9. Run file enumeration and I/O off the main thread.
 
-## Storage rules
-
-1. On Android 11+, check `Environment.isExternalStorageManager()` at launch.
-2. If access is missing, open Android's All files access settings for this app.
-3. After access is granted, open the primary shared-storage root directly.
-4. Do not use document-tree pickers, content-tree grants or alternate folder permission flows.
-5. Never claim access to other apps' private data directories.
-6. Run file enumeration and I/O off the main thread.
+## UI structure
+- Browse: storage summary, recent files, categories, directory listing, search, selection and file actions.
+- Clean: storage/category analysis and largest-file review.
+- Share: recent files with URI-granted sharing.
+- Preview/editor/player: image preview, bounded text editing and local Media3 playback.
 
 ## Quality gates
-
-- Unit tests for path/name validation and file-operation rules.
-- Compose UI tests for navigation and accessibility.
+- Unit tests for path/name validation, file operations, archive safety and storage analysis.
+- Compose UI/instrumentation tests for navigation, interaction and accessibility.
 - Android lint and dependency/license review.
 - Manual Debug APK workflow only for APK creation.
+- Device validation for permission transitions, removable storage, media, archive operations and screenshot fidelity.
