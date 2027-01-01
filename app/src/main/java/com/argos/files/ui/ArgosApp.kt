@@ -265,6 +265,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var transferFiles by remember { mutableStateOf<List<File>>(emptyList()) }
     var transferMode by remember { mutableStateOf("Copy") }
     var previewImage by remember { mutableStateOf<File?>(null) }
+    var mediaPlayerFile by remember { mutableStateOf<File?>(null) }
     var textEditorFile by remember { mutableStateOf<File?>(null) }
     var previewArchive by remember { mutableStateOf<File?>(null) }
     var selectedTab by remember { mutableStateOf(MainTab.BROWSE) }
@@ -591,6 +592,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                                     isImageFile(recent.extension) -> previewImage = recent.file
                                                     isTextFile(recent.extension) -> textEditorFile = recent.file
                                                     recent.extension == "zip" -> previewArchive = recent.file
+                                                    isPlayableMediaFile(recent.file) -> mediaPlayerFile = recent.file
                                                     else -> openFile(context, recent.file)
                                                 }
                                             }
@@ -672,6 +674,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                                         isImageFile(starred.extension) -> previewImage = starred.file
                                                         isTextFile(starred.extension) -> textEditorFile = starred.file
                                                         starred.extension == "zip" -> previewArchive = starred.file
+                                                        isPlayableMediaFile(starred.file) -> mediaPlayerFile = starred.file
                                                         else -> openFile(context, starred.file)
                                                     }
                                                 }
@@ -716,6 +719,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                         isImageFile(entry.extension) -> previewImage = entry.file
                                         isTextFile(entry.extension) -> textEditorFile = entry.file
                                         entry.extension == "zip" -> previewArchive = entry.file
+                                        isPlayableMediaFile(entry.file) -> mediaPlayerFile = entry.file
                                         else -> openFile(context, entry.file)
                                     }
                                 }
@@ -910,6 +914,9 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     }
     previewImage?.let { imageFile ->
         ImagePreviewDialog(file = imageFile, onDismiss = { previewImage = null })
+    }
+    mediaPlayerFile?.let { mediaFile ->
+        MediaPlayerDialog(file = mediaFile, onDismiss = { mediaPlayerFile = null })
     }
     previewArchive?.let { archiveFile ->
         ArchiveBrowserDialog(
