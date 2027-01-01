@@ -48,6 +48,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -76,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.argos.files.data.SafFileOperations
 import com.argos.files.data.StorageAccessManager
@@ -151,6 +154,7 @@ fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     var showStorageLocationsDialog by remember { mutableStateOf(false) }
     var showStorageUsageDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var selectedNavigation by remember { mutableStateOf("Files") }
     var archiveViewerFile by remember { mutableStateOf<DocumentFile?>(null) }
     var previewFile by remember { mutableStateOf<DocumentFile?>(null) }
     var bookmarks by remember { mutableStateOf(FolderShortcutStore.load(context, "bookmarks")) }
@@ -1218,6 +1222,49 @@ fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                     actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             )
+        },
+        bottomBar = {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                NavigationBarItem(
+                    selected = selectedNavigation == "Home",
+                    onClick = {
+                        selectedNavigation = "Home"
+                        folderStack.firstOrNull()?.let { browserViewModel.openFolderStack(listOf(it)) }
+                        searchQuery = ""
+                        selectedUris.clear()
+                        selectionMode = false
+                    },
+                    icon = { Icon(Icons.Default.Home, contentDescription = null) },
+                    label = { Text("Home") }
+                )
+                NavigationBarItem(
+                    selected = selectedNavigation == "Files",
+                    onClick = {
+                        selectedNavigation = "Files"
+                        if (currentFolder == null) folderPicker.launch(null)
+                    },
+                    icon = { Icon(Icons.Default.Folder, contentDescription = null) },
+                    label = { Text("Files") }
+                )
+                NavigationBarItem(
+                    selected = selectedNavigation == "Recent",
+                    onClick = {
+                        selectedNavigation = "Recent"
+                        showShortcutsDialog = true
+                    },
+                    icon = { Icon(Icons.Default.History, contentDescription = null) },
+                    label = { Text("Recent") }
+                )
+                NavigationBarItem(
+                    selected = selectedNavigation == "Settings",
+                    onClick = {
+                        selectedNavigation = "Settings"
+                        showSettingsDialog = true
+                    },
+                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                    label = { Text("Settings") }
+                )
+            }
         }
     ) { padding ->
         Column(
