@@ -20,14 +20,7 @@ class MainActivity : ComponentActivity() {
         applySystemBars(darkTheme)
         setContent {
             ArgosFilesTheme(darkTheme = darkTheme) {
-                ArgosApp(
-                    darkTheme = darkTheme,
-                    onDarkThemeChange = { enabled ->
-                        darkTheme = enabled
-                        applySystemBars(enabled)
-                        preferences.edit().putBoolean("dark_theme", enabled).apply()
-                    }
-                )
+                ArgosApp()
             }
         }
     }
