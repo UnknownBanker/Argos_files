@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -91,6 +92,7 @@ import androidx.core.content.FileProvider
 import com.argos.files.data.ArchiveRepository
 import com.argos.files.data.FileEntry
 import com.argos.files.data.LocalFileRepository
+import com.argos.files.data.RecentFilesRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -211,8 +213,10 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     val scope = rememberCoroutineScope()
     val root = remember { repository.storageRoot }
     val archiveRepository = remember { ArchiveRepository { repository.storageRoot } }
+    val recentRepository = remember(context, repository) { RecentFilesRepository(context) { repository.storageRoot } }
     var currentDirectory by remember { mutableStateOf(root) }
     var entries by remember { mutableStateOf<List<FileEntry>>(emptyList()) }
+    var recentFiles by remember { mutableStateOf(recentRepository.list()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
@@ -459,6 +463,38 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                     onRetry = null
                 )
                 else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    if (currentDirectory == root && query.isBlank() && recentFiles.isNotEmpty()) {
+                        item(key = "recent-files") {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("Recently opened", color = Ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 20.dp))
+                                LazyRow(
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    items(recentFiles, key = { it.path }) { recent ->
+                                        Surface(
+                                            color = SurfaceTone,
+                                            shape = RoundedCornerShape(14.dp),
+                                            modifier = Modifier.width(160.dp).clickable {
+                                                runCatching { recentRepository.record(recent.file) }
+                                                recentFiles = recentRepository.list()
+                                                openFile(context, recent.file)
+                                            }
+                                        ) {
+                                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                Icon(fileIcon(recent.extension), contentDescription = null, tint = Blue)
+                                                Text(recent.name, color = Ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(recent.file.parent.orEmpty(), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     items(visibleEntries, key = { it.path }) { entry ->
                         val selected = entry.path in selectedPaths
                         FileRow(
@@ -474,6 +510,8 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                 } else if (isImageFile(entry.extension)) {
                                     previewImage = entry.file
                                 } else {
+                                    runCatching { recentRepository.record(entry.file) }
+                                    recentFiles = recentRepository.list()
                                     openFile(context, entry.file)
                                 }
                             },
