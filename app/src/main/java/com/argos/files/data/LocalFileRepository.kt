@@ -4,88 +4,99 @@ import android.os.Environment
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.nio.file.Files
 
-class LocalFileRepository {
+class LocalFileRepository(
+    private val rootProvider: () -> File = { Environment.getExternalStorageDirectory() }
+) {
     val storageRoot: File
-        get() = Environment.getExternalStorageDirectory().canonicalFile
+        get() = rootProvider().canonicalFile
 
     fun list(directory: File): List<FileEntry> {
-        val root = storageRoot
-        val current = directory.canonicalFile
-        require(current == root || current.toPath().startsWith(root.toPath())) {
-            "The selected directory is outside shared storage."
-        }
-        require(current.exists() && current.isDirectory) { "This folder is not available." }
+        val current = requireDirectory(directory)
         return (current.listFiles() ?: throw IllegalStateException("Unable to read this folder."))
+            .filterNot { Files.isSymbolicLink(it.toPath()) }
             .map(::FileEntry)
             .sortedWith(compareBy<FileEntry> { !it.isDirectory }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     }
 
     fun createFolder(parent: File, name: String): File {
-        val safeName = validateName(name)
-        val destination = File(parent.canonicalFile, safeName)
+        val directory = requireDirectory(parent)
+        val destination = File(directory, validateName(name))
         require(!destination.exists()) { "An item with this name already exists." }
         check(destination.mkdir()) { "Could not create the folder." }
         return destination
     }
 
     fun rename(source: File, newName: String): File {
-        val safeName = validateName(newName)
-        val destination = File(source.canonicalFile.parentFile ?: storageRoot, safeName)
-        require(source.exists()) { "The item no longer exists." }
+        val original = requireItem(source)
+        val destination = File(original.parentFile ?: storageRoot, validateName(newName))
         require(!destination.exists()) { "An item with this name already exists." }
-        check(source.renameTo(destination)) { "Could not rename this item." }
+        check(original.renameTo(destination)) { "Could not rename this item." }
         return destination
     }
 
     fun delete(targets: List<File>) {
         targets.forEach { target ->
-            val safe = target.canonicalFile
-            require(safe != storageRoot && safe.toPath().startsWith(storageRoot.toPath())) {
-                "The storage root cannot be deleted."
-            }
-            require(safe.exists()) { "An item no longer exists." }
-            check(deleteRecursively(safe)) { "Could not delete ${safe.name}." }
+            val original = requireItem(target)
+            check(deleteRecursively(original)) { "Could not delete ${original.name}." }
         }
     }
 
     fun copy(source: File, destinationDirectory: File): File {
-        val sourceFile = source.canonicalFile
-        val destinationRoot = destinationDirectory.canonicalFile
-        require(sourceFile.exists()) { "The source item no longer exists." }
-        require(destinationRoot.isDirectory) { "The destination is not a folder." }
-        require(destinationRoot != sourceFile && !destinationRoot.toPath().startsWith(sourceFile.toPath())) {
+        val original = requireItem(source)
+        val destinationRoot = requireDirectory(destinationDirectory)
+        require(destinationRoot != original && !destinationRoot.toPath().startsWith(original.toPath())) {
             "A folder cannot be copied into itself."
         }
-        val destination = File(destinationRoot, sourceFile.name)
+        val destination = File(destinationRoot, original.name)
         require(!destination.exists()) { "An item with this name already exists." }
-        copyRecursively(sourceFile, destination)
+        copyRecursively(original, destination)
         return destination
     }
 
     fun move(source: File, destinationDirectory: File): File {
-        val sourceFile = source.canonicalFile
-        val destinationRoot = destinationDirectory.canonicalFile
-        require(sourceFile.exists()) { "The source item no longer exists." }
-        require(destinationRoot.isDirectory) { "The destination is not a folder." }
-        require(destinationRoot != sourceFile && !destinationRoot.toPath().startsWith(sourceFile.toPath())) {
+        val original = requireItem(source)
+        val destinationRoot = requireDirectory(destinationDirectory)
+        require(destinationRoot != original && !destinationRoot.toPath().startsWith(original.toPath())) {
             "A folder cannot be moved into itself."
         }
-        val destination = File(destinationRoot, sourceFile.name)
+        val destination = File(destinationRoot, original.name)
         require(!destination.exists()) { "An item with this name already exists." }
-        if (!sourceFile.renameTo(destination)) {
-            copyRecursively(sourceFile, destination)
-            check(deleteRecursively(sourceFile)) { "Copied the item but could not remove the original." }
+        if (!original.renameTo(destination)) {
+            copyRecursively(original, destination)
+            check(deleteRecursively(original)) { "Copied the item but could not remove the original." }
         }
         return destination
     }
 
+    private fun requireDirectory(directory: File): File {
+        val safe = directory.canonicalFile
+        require(isInsideStorage(safe)) { "The selected directory is outside shared storage." }
+        require(safe.exists() && safe.isDirectory) { "This folder is not available." }
+        return safe
+    }
+
+    private fun requireItem(file: File): File {
+        val absolute = file.absoluteFile.toPath().normalize()
+        require(absolute.startsWith(storageRoot.toPath())) { "The selected item is outside shared storage." }
+        require(!Files.isSymbolicLink(file.toPath())) { "Symbolic links are not supported." }
+        val safe = file.canonicalFile
+        require(safe != storageRoot && isInsideStorage(safe)) { "This item cannot be changed." }
+        require(safe.exists()) { "The item no longer exists." }
+        return safe
+    }
+
+    private fun isInsideStorage(file: File): Boolean =
+        file == storageRoot || file.toPath().startsWith(storageRoot.toPath())
+
     private fun copyRecursively(source: File, destination: File) {
         if (source.isDirectory) {
             check(destination.mkdir()) { "Could not create ${destination.name}." }
-            source.listFiles()?.forEach { child ->
+            val children = source.listFiles() ?: throw IllegalStateException("Unable to read ${source.name}.")
+            children.filterNot { Files.isSymbolicLink(it.toPath()) }.forEach { child ->
                 copyRecursively(child, File(destination, child.name))
-            } ?: throw IllegalStateException("Unable to read ${source.name}.")
+            }
         } else {
             FileInputStream(source).use { input ->
                 FileOutputStream(destination).use { output -> input.copyTo(output) }
@@ -97,7 +108,7 @@ class LocalFileRepository {
     private fun deleteRecursively(file: File): Boolean {
         if (file.isDirectory) {
             val children = file.listFiles() ?: return false
-            if (children.any { !deleteRecursively(it) }) return false
+            if (children.any { Files.isSymbolicLink(it.toPath()) || !deleteRecursively(it) }) return false
         }
         return file.delete()
     }
