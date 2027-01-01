@@ -239,8 +239,12 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     val error = browserState.error
     val operationError = browserState.operationError
     val archiveRepository = remember(root) { ArchiveRepository { root } }
-    val recentRepository = remember(context, root) { RecentFilesRepository(context) { root } }
-    val bookmarksRepository = remember(context, root) { BookmarksRepository(context) { root } }
+    val recentRepository = remember(context, root, storageLocations) {
+        RecentFilesRepository(context, rootProvider = { root }, allowedRoots = (storageLocations.map { it.root } + root).distinct())
+    }
+    val bookmarksRepository = remember(context, root, storageLocations) {
+        BookmarksRepository(context, rootProvider = { root }, allowedRoots = (storageLocations.map { it.root } + root).distinct())
+    }
     var currentDirectory by remember(root) { mutableStateOf(root) }
     var recentFiles by remember(recentRepository) { mutableStateOf(recentRepository.list()) }
     var starredItems by remember(bookmarksRepository) { mutableStateOf(bookmarksRepository.list()) }
