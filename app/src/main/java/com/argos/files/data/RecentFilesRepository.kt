@@ -7,7 +7,8 @@ import java.nio.file.Files
 
 class RecentFilesRepository(
     context: Context,
-    private val rootProvider: () -> File
+    private val rootProvider: () -> File,
+    private val allowedRoots: List<File> = listOf(rootProvider())
 ) {
     private val preferences = context.getSharedPreferences("argos_recent_files", Context.MODE_PRIVATE)
 
@@ -57,10 +58,11 @@ class RecentFilesRepository(
         (0 until json.length()).mapNotNull { index -> json.optString(index).takeIf { it.isNotBlank() } }
     }.getOrDefault(emptyList())
 
-    private fun isInsideStorage(file: File): Boolean {
-        val root = rootProvider().canonicalFile
-        return file == root || file.toPath().startsWith(root.toPath())
-    }
+    private fun isInsideStorage(file: File): Boolean =
+        allowedRoots.any { root ->
+            val canonicalRoot = root.canonicalFile
+            file == canonicalRoot || file.toPath().startsWith(canonicalRoot.toPath())
+        }
 
     private companion object {
         const val KEY_PATHS = "paths"
