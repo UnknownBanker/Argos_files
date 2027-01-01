@@ -26,7 +26,7 @@ An Android file manager built with Kotlin, Jetpack Compose and Material Design 3
 - MVVM browser state using AndroidX ViewModel and StateFlow.
 - Filesystem operations run off the main thread.
 - Path containment checks and symbolic-link safeguards in the repository.
-- Unit tests for listing, folder creation, rename, copy, move, deletion and path boundaries.
+- Unit tests for listing, recursive search, categories, folder/file creation, rename, batch copy/move, deletion, ZIP round-trips, Zip Slip protection and path boundaries.
 
 ## Build environment
 
@@ -68,4 +68,4 @@ Material Files, Amaze File Manager and Fossify File Manager are reference projec
 
 ## Development status
 
-The direct-filesystem baseline and core browsing operations are implemented. Video/audio/PDF viewers, archive browsing, bookmarks and full file history, detailed storage analysis, background operation progress, richer file details, broader automated tests and full UI comparison against the supplied Files by Google APK remain to be completed. Build, lint, unit-test and real-device validation have not yet been performed in this environment.
+The direct-filesystem baseline and core browsing operations are implemented. Video/audio viewers, in-archive browsing, full file history, detailed storage analysis, determinate background-operation progress, richer file details, broader automated tests and full UI comparison against the supplied Files by Google APK remain to be completed. Build, lint, unit-test and real-device validation have not yet been performed in this environment.
