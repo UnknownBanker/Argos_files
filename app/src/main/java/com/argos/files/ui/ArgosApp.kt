@@ -261,6 +261,8 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
         selectedPaths = emptySet()
     }
 
+    val starredPaths = remember(starredItems) { starredItems.map { it.path }.toSet() }
+
     val visibleEntries = remember(entries, query, showHidden, sort) {
         entries.asSequence()
             .filter { showHidden || !it.name.startsWith(".") }
@@ -428,12 +430,22 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                         val filesToTransfer = transferFiles
                         val destination = currentDirectory
                         val moving = transferMode == "Move"
+                        var movedFiles: List<File> = emptyList()
                         runOperation(
                             block = {
-                                if (moving) activeRepository.moveAll(filesToTransfer, destination)
-                                else activeRepository.copyAll(filesToTransfer, destination)
+                                if (moving) {
+                                    movedFiles = activeRepository.moveAll(filesToTransfer, destination)
+                                } else {
+                                    activeRepository.copyAll(filesToTransfer, destination)
+                                }
                             },
-                            onSuccess = { transferFiles = emptyList() }
+                            onSuccess = {
+                                if (moving) filesToTransfer.zip(movedFiles).forEach { (oldFile, newFile) ->
+                                    bookmarksRepository.replace(oldFile, newFile)
+                                }
+                                transferFiles = emptyList()
+                                starredItems = bookmarksRepository.list()
+                            }
                         )
                     }) { Text("${transferMode} here") }
                     TextButton(onClick = { transferFiles = emptyList() }) { Text("Cancel") }
@@ -597,7 +609,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                             onLongClick = {
                                 selectedPaths = if (selected) selectedPaths - entry.path else selectedPaths + entry.path
                             },
-                            isStarred = bookmarksRepository.contains(entry.file),
+                            isStarred = entry.path in starredPaths,
                             onToggleStar = {
                                 bookmarksRepository.toggle(entry.file)
                                 starredItems = bookmarksRepository.list()
@@ -689,7 +701,14 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
             onConfirm = {
                 val name = nameInput
                 renameTarget = null
-                runOperation(block = { activeRepository.rename(target, name) })
+                var renamedFile: File? = null
+                runOperation(
+                    block = { renamedFile = activeRepository.rename(target, name) },
+                    onSuccess = {
+                        renamedFile?.let { bookmarksRepository.replace(target, it) }
+                        starredItems = bookmarksRepository.list()
+                    }
+                )
             }
         )
     }
@@ -710,7 +729,13 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                     val targets = deleteTargets
                     deleteTargets = emptyList()
                     selectedPaths = emptySet()
-                    runOperation(block = { activeRepository.delete(targets) })
+                    runOperation(
+                        block = { activeRepository.delete(targets) },
+                        onSuccess = {
+                            bookmarksRepository.remove(targets)
+                            starredItems = bookmarksRepository.list()
+                        }
+                    )
                 }) { Text("Delete", color = Color(0xFFB3261E)) }
             },
             dismissButton = { TextButton(onClick = { deleteTargets = emptyList() }) { Text("Cancel") } }
