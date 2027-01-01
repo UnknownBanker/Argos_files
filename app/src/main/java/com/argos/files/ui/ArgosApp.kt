@@ -1,15 +1,20 @@
 package com.argos.files.ui
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Environment
-import android.os.StatFs
-import androidx.compose.foundation.BorderStroke
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,540 +24,508 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.SdStorage
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.VideoFile
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Divider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.rememberDrawerState
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import com.argos.files.data.FileEntry
+import com.argos.files.data.LocalFileRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
 
-private val Page = Color(0xFFFFFFFF)
 private val Ink = Color(0xFF202124)
 private val Muted = Color(0xFF5F6368)
 private val Blue = Color(0xFF1A73E8)
-private val PaleBlue = Color(0xFFE8F0FE)
-private val Border = Color(0xFFE8EAED)
-private val Soft = Color(0xFFF1F3F4)
+private val SurfaceTone = Color(0xFFF8F9FA)
+private val Line = Color(0xFFE8EAED)
+
+private enum class FileSort { NAME, MODIFIED, SIZE }
 
 @Composable
 fun ArgosApp() {
-    var selectedTab by remember { mutableIntStateOf(1) }
-    var browseDestination by remember { mutableStateOf("Recent") }
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val repository = remember { LocalFileRepository() }
+    var hasAccess by remember { mutableStateOf(hasStorageAccess()) }
+    var permissionCheck by remember { mutableStateOf(0) }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            ModalDrawerSheet(
-                drawerContainerColor = Color.White,
-                drawerContentColor = Ink
-            ) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 26.dp)) {
-                    Text("Argos Files", style = MaterialTheme.typography.titleLarge, color = Ink, fontWeight = FontWeight.Bold)
-                    Text("File manager", style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 3.dp))
-                }
-                DividerLine()
-                listOf(
-                    "Recent", "Images", "Videos", "Audio", "Documents",
-                    "Downloads", "Apps", "Internal storage", "Settings"
-                ).forEach { destination ->
-                    NavigationDrawerItem(
-                        label = { Text(destination) },
-                        selected = destination == browseDestination,
-                        onClick = {
-                            browseDestination = destination
-                            selectedTab = 1
-                            scope.launch { drawerState.close() }
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp)
-                    )
-                }
-            }
-        }
+    val settingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
     ) {
-        Scaffold(
-            containerColor = Page,
-            bottomBar = {
-                NavigationBar(containerColor = Color.White, contentColor = Blue, tonalElevation = 3.dp) {
-                    NavigationBarItem(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        icon = { Icon(Icons.Default.CleaningServices, contentDescription = null) },
-                        label = { Text("Clean") }
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        icon = { Icon(Icons.Default.Folder, contentDescription = null) },
-                        label = { Text("Browse") }
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
-                        icon = { Icon(Icons.Default.Share, contentDescription = null) },
-                        label = { Text("Share") }
-                    )
+        hasAccess = hasStorageAccess()
+        permissionCheck++
+    }
+    val legacyPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        hasAccess = hasStorageAccess()
+        permissionCheck++
+    }
+
+    fun requestStorageAccess() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                Uri.parse("package:${context.packageName}")
+            )
+            runCatching { settingsLauncher.launch(intent) }.onFailure {
+                settingsLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            }
+        } else {
+            legacyPermissionLauncher.launch(
+                arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            )
+        }
+    }
+
+    if (!hasAccess) {
+        PermissionScreen(onRequest = ::requestStorageAccess)
+        return
+    }
+
+    FileBrowser(repository = repository, permissionCheck = permissionCheck)
+}
+
+private fun hasStorageAccess(): Boolean {
+    val context = ArgosPermissionContext.current ?: return false
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Environment.isExternalStorageManager()
+    } else {
+        context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED &&
+            context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+    }
+}
+
+private object ArgosPermissionContext {
+    var current: android.content.Context? = null
+}
+
+@Composable
+private fun PermissionScreen(onRequest: () -> Unit) {
+    val context = LocalContext.current
+    ArgosPermissionContext.current = context
+    Surface(color = Color.White, modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Surface(color = Color(0xFFE8F0FE), shape = CircleShape, modifier = Modifier.size(84.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Storage, contentDescription = null, tint = Blue, modifier = Modifier.size(38.dp))
                 }
             }
-        ) { insets ->
-            when (selectedTab) {
-                0 -> CleanScreen(Modifier.padding(insets)) { destination -> browseDestination = destination; selectedTab = 1 }
-                1 -> BrowseScreen(
-                    modifier = Modifier.padding(insets),
-                    destination = browseDestination,
-                    onDestinationChange = { browseDestination = it },
-                    onMenuClick = { scope.launch { drawerState.open() } }
+            Text("Allow storage access", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(top = 24.dp))
+            Text(
+                "Argos Files needs access to shared storage to browse and manage your files.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Muted,
+                modifier = Modifier.padding(top = 10.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+            Surface(
+                color = SurfaceTone,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 22.dp)
+            ) {
+                Text(
+                    "Your files stay on your device. Android will ask you to grant access in system settings.",
+                    color = Muted,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(16.dp)
                 )
-                else -> ShareScreen(Modifier.padding(insets))
+            }
+            androidx.compose.material3.Button(
+                onClick = onRequest,
+                modifier = Modifier.fillMaxWidth().padding(top = 24.dp).height(52.dp)
+            ) {
+                Text("Grant access")
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DividerLine() {
-    androidx.compose.material3.HorizontalDivider(
-        modifier = Modifier.padding(vertical = 8.dp),
-        color = Border
+private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val root = remember { repository.storageRoot }
+    var currentDirectory by remember { mutableStateOf(root) }
+    var entries by remember { mutableStateOf<List<FileEntry>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var query by remember { mutableStateOf("") }
+    var searchOpen by remember { mutableStateOf(false) }
+    var showHidden by remember { mutableStateOf(false) }
+    var sort by remember { mutableStateOf(FileSort.NAME) }
+    var refreshVersion by remember { mutableStateOf(0) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var createDialog by remember { mutableStateOf(false) }
+    var renameTarget by remember { mutableStateOf<File?>(null) }
+    var deleteTargets by remember { mutableStateOf<List<File>>(emptyList()) }
+    var nameInput by remember { mutableStateOf("") }
+    var selectedPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var operationError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(currentDirectory, refreshVersion, permissionCheck) {
+        loading = true
+        error = null
+        val result = withContext(Dispatchers.IO) {
+            runCatching { repository.list(currentDirectory) }
+        }
+        result.onSuccess { entries = it }.onFailure { error = it.message ?: "Unable to read this folder." }
+        loading = false
+        selectedPaths = emptySet()
+    }
+
+    val visibleEntries = remember(entries, query, showHidden, sort) {
+        entries.asSequence()
+            .filter { showHidden || !it.name.startsWith(".") }
+            .filter { it.name.contains(query, ignoreCase = true) }
+            .let { sequence ->
+                when (sort) {
+                    FileSort.NAME -> sequence.sortedWith(compareBy<FileEntry> { !it.isDirectory }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+                    FileSort.MODIFIED -> sequence.sortedWith(compareBy<FileEntry> { !it.isDirectory }.thenByDescending { it.modifiedAt })
+                    FileSort.SIZE -> sequence.sortedWith(compareBy<FileEntry> { !it.isDirectory }.thenByDescending { it.sizeBytes })
+                }
+            }.toList()
+    }
+
+    fun reload() { refreshVersion++ }
+    fun runOperation(block: suspend () -> Unit) {
+        scope.launch {
+            operationError = null
+            val result = runCatching { withContext(Dispatchers.IO) { block() } }
+            result.onFailure { operationError = it.message ?: "The operation failed." }
+            if (result.isSuccess) reload()
+        }
+    }
+
+    Scaffold(
+        containerColor = Color.White,
+        floatingActionButton = {
+            if (selectedPaths.isEmpty()) {
+                FloatingActionButton(onClick = { nameInput = ""; createDialog = true }, containerColor = Blue, contentColor = Color.White) {
+                    Icon(Icons.Default.CreateNewFolder, contentDescription = "Create folder")
+                }
+            }
+        }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().background(Color.White).padding(padding)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (currentDirectory != root || selectedPaths.isNotEmpty()) {
+                    IconButton(onClick = {
+                        if (selectedPaths.isNotEmpty()) selectedPaths = emptySet()
+                        else currentDirectory.parentFile?.let { parent ->
+                            if (parent.canonicalFile.toPath().startsWith(root.toPath())) currentDirectory = parent
+                        }
+                    }) {
+                        Icon(if (selectedPaths.isNotEmpty()) Icons.Default.Close else Icons.Default.ArrowBack, contentDescription = "Back", tint = Ink)
+                    }
+                } else {
+                    Icon(Icons.Default.Folder, contentDescription = null, tint = Blue, modifier = Modifier.padding(horizontal = 16.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (selectedPaths.isEmpty()) currentDirectory.name.ifBlank { "Internal storage" } else "${selectedPaths.size} selected",
+                        color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    if (selectedPaths.isEmpty()) {
+                        Text(
+                            currentDirectory.absolutePath.removePrefix(root.absolutePath).ifBlank { "Device storage" },
+                            color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.MiddleEllipsis
+                        )
+                    }
+                }
+                if (selectedPaths.isNotEmpty()) {
+                    IconButton(onClick = { deleteTargets = entries.filter { it.path in selectedPaths }.map { it.file } }) {
+                        Icon(Icons.Default.Delete, contentDescription = "Delete selected", tint = Ink)
+                    }
+                } else {
+                    IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) query = "" }) {
+                        Icon(Icons.Default.Search, contentDescription = "Search", tint = Ink)
+                    }
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = Ink)
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(text = { Text("Sort by name") }, onClick = { sort = FileSort.NAME; menuOpen = false }, leadingIcon = { Icon(Icons.Default.Sort, null) })
+                        DropdownMenuItem(text = { Text("Sort by modified") }, onClick = { sort = FileSort.MODIFIED; menuOpen = false })
+                        DropdownMenuItem(text = { Text("Sort by size") }, onClick = { sort = FileSort.SIZE; menuOpen = false })
+                        DropdownMenuItem(text = { Text(if (showHidden) "Hide hidden files" else "Show hidden files") }, onClick = { showHidden = !showHidden; menuOpen = false })
+                        DropdownMenuItem(text = { Text("Refresh") }, onClick = { reload(); menuOpen = false }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
+                    }
+                }
+            }
+
+            if (searchOpen && selectedPaths.isEmpty()) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    singleLine = true,
+                    placeholder = { Text("Search this folder") },
+                    leadingIcon = { Icon(Icons.Default.Search, null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Clear search") }
+                    }
+                )
+            }
+
+            if (operationError != null) {
+                Text(operationError!!, color = Color(0xFFB3261E), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
+            }
+            Divider(color = Line)
+            when {
+                loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
+                error != null -> EmptyState("Unable to open folder", error!!, onRetry = ::reload)
+                visibleEntries.isEmpty() -> EmptyState(
+                    if (query.isEmpty()) "This folder is empty" else "No matching files",
+                    if (query.isEmpty()) "Create a folder or copy files here to get started." else "Try a different search.",
+                    onRetry = null
+                )
+                else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    items(visibleEntries, key = { it.path }) { entry ->
+                        val selected = entry.path in selectedPaths
+                        FileRow(
+                            entry = entry,
+                            selected = selected,
+                            onClick = {
+                                if (selectedPaths.isNotEmpty()) {
+                                    selectedPaths = if (selected) selectedPaths - entry.path else selectedPaths + entry.path
+                                } else if (entry.isDirectory) {
+                                    currentDirectory = entry.file
+                                    query = ""
+                                } else {
+                                    openFile(context, entry.file)
+                                }
+                            },
+                            onLongClick = {
+                                selectedPaths = if (selected) selectedPaths - entry.path else selectedPaths + entry.path
+                            },
+                            onRename = { nameInput = entry.name; renameTarget = entry.file },
+                            onDelete = { deleteTargets = listOf(entry.file) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (createDialog) {
+        NameDialog(
+            title = "New folder",
+            label = "Folder name",
+            value = nameInput,
+            onValueChange = { nameInput = it },
+            onDismiss = { createDialog = false },
+            onConfirm = {
+                val name = nameInput
+                createDialog = false
+                runOperation { repository.createFolder(currentDirectory, name) }
+            }
+        )
+    }
+    renameTarget?.let { target ->
+        NameDialog(
+            title = "Rename",
+            label = "New name",
+            value = nameInput,
+            onValueChange = { nameInput = it },
+            onDismiss = { renameTarget = null },
+            onConfirm = {
+                val name = nameInput
+                renameTarget = null
+                runOperation { repository.rename(target, name) }
+            }
+        )
+    }
+    if (deleteTargets.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { deleteTargets = emptyList() },
+            title = { Text(if (deleteTargets.size == 1) "Delete item?" else "Delete ${deleteTargets.size} items?") },
+            text = { Text("This permanently deletes the selected files and folders from your device.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val targets = deleteTargets
+                    deleteTargets = emptyList()
+                    selectedPaths = emptySet()
+                    runOperation { repository.delete(targets) }
+                }) { Text("Delete", color = Color(0xFFB3261E)) }
+            },
+            dismissButton = { TextButton(onClick = { deleteTargets = emptyList() }) { Text("Cancel") } }
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FileRow(
+    entry: FileEntry,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var menuOpen by remember(entry.path) { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .background(if (selected) Color(0xFFE8F0FE) else Color.White)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(start = 18.dp, end = 8.dp, top = 11.dp, bottom = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            color = if (entry.isDirectory) Color(0xFFE8F0FE) else SurfaceTone,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.size(46.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    if (entry.isDirectory) Icons.Default.Folder else fileIcon(entry.extension),
+                    contentDescription = null,
+                    tint = if (entry.isDirectory) Blue else Color(0xFF5F6368),
+                    modifier = Modifier.size(25.dp)
+                )
+            }
+        }
+        Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
+            Text(entry.name, color = Ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                if (entry.isDirectory) "Folder · ${formatDate(entry.modifiedAt)}" else "${formatBytes(entry.sizeBytes)} · ${formatDate(entry.modifiedAt)}",
+                color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1
+            )
+        }
+        if (selected) {
+            Icon(Icons.Default.Check, contentDescription = "Selected", tint = Blue, modifier = Modifier.padding(12.dp))
+        } else {
+            Box {
+                IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Item options", tint = Muted) }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(text = { Text("Rename") }, onClick = { menuOpen = false; onRename() })
+                    DropdownMenuItem(text = { Text("Delete") }, onClick = { menuOpen = false; onDelete() })
+                }
+            }
+        }
+    }
+    Divider(color = Line.copy(alpha = 0.65f), modifier = Modifier.padding(start = 78.dp))
+}
+
+@Composable
+private fun EmptyState(title: String, message: String, onRetry: (() -> Unit)?) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(28.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Surface(color = SurfaceTone, shape = CircleShape, modifier = Modifier.size(76.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Folder, contentDescription = null, tint = Muted, modifier = Modifier.size(34.dp))
+            }
+        }
+        Text(title, color = Ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 18.dp))
+        Text(message, color = Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        if (onRetry != null) TextButton(onClick = onRetry, modifier = Modifier.padding(top = 8.dp)) { Text("Try again") }
+    }
+}
+
+@Composable
+private fun NameDialog(
+    title: String,
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { OutlinedTextField(value = value, onValueChange = onValueChange, label = { Text(label) }, singleLine = true) },
+        confirmButton = { TextButton(onClick = onConfirm, enabled = value.isNotBlank()) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
 
-@Composable
-private fun DestinationScreen(
-    modifier: Modifier,
-    title: String,
-    onBack: () -> Unit
-) {
-    Column(modifier = modifier.fillMaxSize().background(Page)) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 4.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Ink)
-            }
-            Text(title, color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        }
-        if (title == "Recent files") {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                items(recentItems) { recent ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { }.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(color = recent.tint.copy(alpha = 0.12f), shape = RoundedCornerShape(10.dp), modifier = Modifier.size(44.dp)) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(recent.icon, contentDescription = null, tint = recent.tint, modifier = Modifier.size(24.dp))
-                            }
-                        }
-                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                            Text(recent.title, color = Ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text(recent.type, color = Muted, style = MaterialTheme.typography.labelSmall)
-                        }
-                        Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = Muted)
-                    }
-                }
-            }
-        } else {
-            Box(Modifier.fillMaxSize().padding(horizontal = 28.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Surface(color = Soft, shape = CircleShape, modifier = Modifier.size(88.dp)) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Folder, contentDescription = null, tint = Muted, modifier = Modifier.size(40.dp))
-                        }
-                    }
-                    Text("No files to show", color = Ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 18.dp))
-                    Text("Files in this location will appear here.", color = Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                }
-            }
-        }
+private fun fileIcon(extension: String) = when (extension) {
+    "jpg", "jpeg", "png", "gif", "webp", "heic" -> Icons.Default.Description
+    "pdf", "doc", "docx", "txt", "rtf", "xls", "xlsx", "ppt", "pptx" -> Icons.Default.Description
+    else -> Icons.Default.InsertDriveFile
+}
+
+private fun openFile(context: android.content.Context, file: File) {
+    runCatching {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val mime = android.webkit.MimeTypeMap.getSingleton()
+            .getMimeTypeFromExtension(file.extension.lowercase(Locale.ROOT)) ?: "*/*"
+        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(Intent.createChooser(intent, "Open with"))
     }
 }
 
-@Composable
-private fun BrowseScreen(
-    modifier: Modifier = Modifier,
-    destination: String = "Recent",
-    onDestinationChange: (String) -> Unit = {},
-    onMenuClick: () -> Unit = {}
-) {
-    var searchQuery by remember { mutableStateOf("") }
-    val searchFocusRequester = remember { FocusRequester() }
-    if (destination != "Recent") {
-        DestinationScreen(modifier, destination) { onDestinationChange("Recent") }
-        return
-    }
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 26.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp)
-    ) {
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onMenuClick) { Icon(Icons.Default.Menu, contentDescription = "Open menu", tint = Ink) }
-                Text("Files", color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                IconButton(onClick = { searchFocusRequester.requestFocus() }) { Icon(Icons.Default.Search, contentDescription = "Search", tint = Ink) }
-                IconButton(onClick = { }) { Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = Ink) }
-            }
-        }
-        item {
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(52.dp),
-                color = Soft,
-                shape = RoundedCornerShape(28.dp)
-            ) {
-                Row(
-                    Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.Search, contentDescription = "Search files", tint = Muted)
-                    Box(Modifier.weight(1f).padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
-                        if (searchQuery.isEmpty()) {
-                            Text("Search in Files", color = Muted, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        BasicTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = Ink),
-                            modifier = Modifier.fillMaxWidth().focusRequester(searchFocusRequester)
-                        )
-                    }
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Clear search", tint = Muted)
-                        }
-                    }
-                }
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionHeading("Recents", "See all") { onDestinationChange("Recent files") }
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(recentItems.filter { it.title.contains(searchQuery, ignoreCase = true) || it.type.contains(searchQuery, ignoreCase = true) }) { item ->
-                        RecentPreview(item)
-                    }
-                }
-            }
-        }
-        item {
-            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                SectionHeading("Categories", "")
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CategoryTile("Downloads", Icons.Default.Download, Color(0xFFE8F0FE), Blue, Modifier.weight(1f)) { onDestinationChange("Downloads") }
-                    CategoryTile("Images", Icons.Default.Image, Color(0xFFFCE8E6), Color(0xFFD93025), Modifier.weight(1f)) { onDestinationChange("Images") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CategoryTile("Videos", Icons.Default.VideoFile, Color(0xFFF3E8FD), Color(0xFF9334E6), Modifier.weight(1f)) { onDestinationChange("Videos") }
-                    CategoryTile("Audio", Icons.Default.AudioFile, Color(0xFFE6F4EA), Color(0xFF188038), Modifier.weight(1f)) { onDestinationChange("Audio") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CategoryTile("Documents", Icons.Default.Description, Color(0xFFFFF7E0), Color(0xFFB06000), Modifier.weight(1f)) { onDestinationChange("Documents") }
-                    CategoryTile("Apps", Icons.Default.Apps, Soft, Muted, Modifier.weight(1f)) { onDestinationChange("Apps") }
-                }
-            }
-        }
-        item {
-            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionHeading("Collections", " ")
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CollectionTile("Starred", "Your favourites", Icons.Default.Star, Color(0xFFFFF7E0), Color(0xFFB06000), Modifier.weight(1f)) { onDestinationChange("Starred") }
-                    CollectionTile("Safe folder", "Private files", Icons.Default.Lock, Color(0xFFE8F0FE), Blue, Modifier.weight(1f)) { onDestinationChange("Safe folder") }
-                }
-            }
-        }
-        item {
-            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionHeading("Storage devices", " ")
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StorageTile("Internal storage", "Browse files", Icons.Default.PhoneAndroid, Modifier.weight(1f)) { onDestinationChange("Internal storage") }
-                    StorageTile("Other storage", "USB and SD card", Icons.Default.SdStorage, Modifier.weight(1f)) { onDestinationChange("Other storage") }
-                }
-            }
-        }
-    }
-}
-
-private data class RecentItem(val title: String, val type: String, val icon: ImageVector, val tint: Color)
-
-private val recentItems = listOf(
-    RecentItem("Camera", "Images", Icons.Default.Image, Color(0xFFD93025)),
-    RecentItem("Screenshots", "Images", Icons.Default.Image, Blue),
-    RecentItem("Meeting audio", "Audio", Icons.Default.AudioFile, Color(0xFF9334E6)),
-    RecentItem("Project brief", "Documents", Icons.Default.Description, Color(0xFF188038))
-)
-
-@Composable
-private fun RecentPreview(item: RecentItem) {
-    Surface(
-        modifier = Modifier.width(142.dp).clickable { },
-        shape = RoundedCornerShape(16.dp),
-        color = Soft,
-        border = BorderStroke(1.dp, Border)
-    ) {
-        Column {
-            Box(
-                Modifier.fillMaxWidth().height(92.dp).background(item.tint.copy(alpha = 0.10f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(item.icon, contentDescription = null, tint = item.tint, modifier = Modifier.size(38.dp))
-            }
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                Text(item.title, color = Ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(item.type, color = Muted, style = MaterialTheme.typography.labelSmall)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SectionHeading(title: String, action: String, onActionClick: () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = Ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        if (action.isNotBlank()) Text(action, color = Blue, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, modifier = Modifier.clickable(onClick = onActionClick).padding(4.dp))
-    }
-}
-
-@Composable
-private fun CategoryTile(
-    title: String,
-    icon: ImageVector,
-    tint: Color,
-    iconTint: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit = {}
-) {
-    Surface(
-        modifier = modifier.height(68.dp).clickable(onClick = onClick),
-        color = Color.White,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, Border)
-    ) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(color = tint, shape = CircleShape, modifier = Modifier.size(38.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                }
-            }
-            Text(title, color = Ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-@Composable
-private fun CollectionTile(
-    title: String, subtitle: String, icon: ImageVector, tint: Color,
-    iconTint: Color, modifier: Modifier = Modifier, onClick: () -> Unit = {}
-) {
-    Surface(
-        modifier = modifier.height(76.dp).clickable(onClick = onClick),
-        color = Color.White,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, Border)
-    ) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(color = tint, shape = RoundedCornerShape(11.dp), modifier = Modifier.size(40.dp)) {
-                Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, tint = iconTint) }
-            }
-            Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Text(title, color = Ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(subtitle, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-            }
-        }
-    }
-}
-
-@Composable
-private fun StorageTile(
-    title: String, subtitle: String, icon: ImageVector,
-    modifier: Modifier = Modifier, onClick: () -> Unit = {}
-) {
-    Surface(
-        modifier = modifier.height(92.dp).clickable(onClick = onClick),
-        color = Color.White,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, Border)
-    ) {
-        Row(Modifier.fillMaxSize().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = Blue, modifier = Modifier.size(28.dp))
-            Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Text(title, color = Ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, color = Muted, style = MaterialTheme.typography.labelSmall)
-            }
-        }
-    }
-}
-
-private fun formatStorage(bytes: Long): String {
-    val units = arrayOf("B", "KB", "MB", "GB", "TB")
+private fun formatBytes(bytes: Long): String {
+    if (bytes < 1024) return "$bytes B"
+    val units = arrayOf("KB", "MB", "GB", "TB")
     var value = bytes.toDouble()
-    var unit = 0
-    while (value >= 1024.0 && unit < units.lastIndex) {
-        value /= 1024.0
-        unit++
-    }
-    return if (unit == 0) "${value.toLong()} ${units[unit]}" else String.format(java.util.Locale.getDefault(), "%.1f %s", value, units[unit])
+    var index = -1
+    do { value /= 1024.0; index++ } while (value >= 1024 && index < units.lastIndex)
+    return String.format(Locale.getDefault(), "%.1f %s", value, units[index])
 }
 
-@Composable
-private fun CleanScreen(modifier: Modifier = Modifier, onOpenDestination: (String) -> Unit = {}) {
-    val storage = remember {
-        runCatching {
-            val stats = StatFs(Environment.getExternalStorageDirectory().absolutePath)
-            stats.totalBytes to stats.availableBytes
-        }.getOrNull()
-    }
-    val usedFraction = storage?.let { (total, free) ->
-        if (total > 0L) ((total - free).toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
-    } ?: 0f
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
-        item {
-            Text("Clean", color = Ink, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("Free up space on your device", color = Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
-        }
-        item {
-            Surface(color = Soft, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Storage, contentDescription = null, tint = Blue, modifier = Modifier.size(26.dp))
-                        Text("Internal storage", color = Ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
-                    }
-                    Text(
-                        storage?.let { "${formatStorage(it.second)} free of ${formatStorage(it.first)}" }
-                            ?: "Storage information unavailable",
-                        color = Muted,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Box(
-                        Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color(0xFFDADCE0))
-                    ) {
-                        Box(
-                            Modifier.fillMaxWidth(usedFraction).height(8.dp).clip(CircleShape).background(Blue)
-                        )
-                    }
-                }
-            }
-        }
-        item {
-            CleanupCard("Junk files", "Temporary files that can be safely removed.", "Review files", Icons.Default.DeleteOutline) { onOpenDestination("Junk files") }
-        }
-        item {
-            CleanupCard("Large files", "Find files that are taking up more space.", "Find files", Icons.Default.Folder) { onOpenDestination("Large files") }
-        }
-        item {
-            CleanupCard("Duplicate files", "Review duplicate copies before removing them.", "Review duplicates", Icons.Default.Apps) { onOpenDestination("Duplicate files") }
-        }
-    }
-}
-
-@Composable
-private fun CleanupCard(title: String, description: String, action: String, icon: ImageVector, onClick: () -> Unit = {}) {
-    Surface(color = Color.White, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Border)) {
-        Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(color = PaleBlue, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(42.dp)) {
-                    Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, tint = Blue) }
-                }
-                Text(title, color = Ink, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 12.dp))
-            }
-            Text(description, color = Muted, style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp)) {
-                Text(action, color = Blue)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ShareScreen(modifier: Modifier = Modifier) {
-    Column(
-        modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text("Share", color = Ink, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Start))
-        Text("Transfer files quickly between nearby devices.", color = Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.align(Alignment.Start).padding(top = 5.dp, bottom = 34.dp))
-        Surface(color = PaleBlue, shape = CircleShape, modifier = Modifier.size(112.dp)) {
-            Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Share, contentDescription = null, tint = Blue, modifier = Modifier.size(48.dp)) }
-        }
-        Text("Share files offline", color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 22.dp))
-        Text("Send or receive photos, videos, apps and documents with nearby devices.", color = Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        Spacer(Modifier.height(28.dp))
-        Button(onClick = { }, modifier = Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = Blue)) {
-            Icon(Icons.Default.Share, contentDescription = null)
-            Text("  Send", fontWeight = FontWeight.SemiBold)
-        }
-        OutlinedButton(onClick = { }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(52.dp)) {
-            Icon(Icons.Default.Cloud, contentDescription = null)
-            Text("  Receive", fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
+private fun formatDate(timestamp: Long): String =
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(timestamp))
