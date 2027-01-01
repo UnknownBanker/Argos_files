@@ -17,8 +17,8 @@
 - [x] Discover mounted storage locations and support browsing/copy/move across allowed roots.
 - [x] Add a separate MediaStore model and read-only repository for shared images, videos and audio.
 - [x] Declare Android 13 granular media permissions and Android 14 selected-visual-media permission; retain legacy read permission through Android 12L.
-- [ ] Add runtime media-permission requests and a media-only entry path that works without All files access.
-- [ ] Connect MediaStore items to image preview and Media3 playback using content URIs.
+- [x] Add runtime media-permission requests and a media-only entry path that works without All files access.
+- [ ] Connect MediaStore items to the in-app image preview and Media3 playback using content URIs; current media rows open through Android's external viewer.
 - [ ] Verify permission grant, denial, returning from settings and revocation on physical devices.
 - [ ] Verify legacy permission behavior on Android 8 and 9.
 - [ ] Verify removable SD/USB storage behavior across representative device vendors.
@@ -44,7 +44,7 @@
 - [x] Image preview and bounded UTF-8 text editor.
 - [x] Local audio/video playback using AndroidX Media3.
 - [x] Open unsupported file types through Android intents.
-- [ ] Verify MediaStore queries with full and selected-media grants on Android 13/14+ devices.
+- [ ] Verify MediaStore queries with full and selected-media grants on Android 13/14+ devices, including permission revocation and re-selection.
 - [ ] Verify media playback, image preview, text editing and sharing on physical devices.
 - [ ] Review edge cases for large images, malformed text and unsupported media codecs.
 
