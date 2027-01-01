@@ -61,8 +61,19 @@ fun MediaPlayerDialog(file: File, onDismiss: () -> Unit) {
                 playbackError = error.localizedMessage ?: "This media file could not be played."
             }
         }
+        var resumeAfterBackground = false
         val lifecycleObserver = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) player.pause()
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    resumeAfterBackground = player.isPlaying || player.playWhenReady
+                    player.pause()
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (resumeAfterBackground) player.play()
+                    resumeAfterBackground = false
+                }
+                else -> Unit
+            }
         }
         player.addListener(listener)
         lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
