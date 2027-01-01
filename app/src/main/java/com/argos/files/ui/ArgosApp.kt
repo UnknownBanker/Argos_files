@@ -239,7 +239,9 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     val loading = browserState.isLoading
     val error = browserState.error
     val operationError = browserState.operationError
-    val archiveRepository = remember(root) { ArchiveRepository { root } }
+    val archiveRepository = remember(root, storageLocations) {
+        ArchiveRepository({ root }, (storageLocations.map { it.root } + root).distinct())
+    }
     val recentRepository = remember(context, root, storageLocations) {
         RecentFilesRepository(context, rootProvider = { root }, allowedRoots = (storageLocations.map { it.root } + root).distinct())
     }
