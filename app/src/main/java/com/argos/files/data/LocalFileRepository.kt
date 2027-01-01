@@ -84,31 +84,74 @@ class LocalFileRepository(
         }
     }
 
-    fun copy(source: File, destinationDirectory: File): File {
-        val original = requireItem(source)
-        val destinationRoot = requireDirectory(destinationDirectory)
-        require(destinationRoot != original && !destinationRoot.toPath().startsWith(original.toPath())) {
-            "A folder cannot be copied into itself."
+    fun copy(source: File, destinationDirectory: File): File =
+        copyAll(listOf(source), destinationDirectory).single()
+
+    fun copyAll(sources: List<File>, destinationDirectory: File): List<File> {
+        val (originals, destinationRoot) = validateTransfer(sources, destinationDirectory)
+        val created = ArrayList<File>()
+        try {
+            originals.forEach { source ->
+                val target = File(destinationRoot, source.name)
+                created.add(target)
+                copyRecursively(source, target)
+            }
+        } catch (failure: Exception) {
+            created.asReversed().forEach { target -> runCatching { deleteRecursively(target) } }
+            throw failure
         }
-        val destination = File(destinationRoot, original.name)
-        require(!destination.exists()) { "An item with this name already exists." }
-        copyRecursively(original, destination)
-        return destination
+        return created
     }
 
-    fun move(source: File, destinationDirectory: File): File {
-        val original = requireItem(source)
+    fun move(source: File, destinationDirectory: File): File =
+        moveAll(listOf(source), destinationDirectory).single()
+
+    fun moveAll(sources: List<File>, destinationDirectory: File): List<File> {
+        val (originals, destinationRoot) = validateTransfer(sources, destinationDirectory)
+        val completed = ArrayList<Pair<File, File>>()
+        try {
+            originals.forEach { source ->
+                val target = File(destinationRoot, source.name)
+                if (!source.renameTo(target)) {
+                    copyRecursively(source, target)
+                    check(deleteRecursively(source)) { "Copied ${source.name} but could not remove the original." }
+                }
+                completed.add(source to target)
+            }
+        } catch (failure: Exception) {
+            completed.asReversed().forEach { (original, moved) ->
+                val originalParent = original.parentFile
+                if (originalParent != null && !moved.renameTo(original)) {
+                    runCatching {
+                        copyRecursively(moved, original)
+                        deleteRecursively(moved)
+                    }
+                }
+            }
+            throw failure
+        }
+        return completed.map { it.second }
+    }
+
+    private fun validateTransfer(
+        sources: List<File>,
+        destinationDirectory: File
+    ): Pair<List<File>, File> {
+        require(sources.isNotEmpty()) { "Select at least one item." }
+        val originals = sources.map { requireItem(it) }
         val destinationRoot = requireDirectory(destinationDirectory)
-        require(destinationRoot != original && !destinationRoot.toPath().startsWith(original.toPath())) {
-            "A folder cannot be moved into itself."
+        require(originals.map { it.name }.distinct().size == originals.size) {
+            "Selected items contain duplicate names."
         }
-        val destination = File(destinationRoot, original.name)
-        require(!destination.exists()) { "An item with this name already exists." }
-        if (!original.renameTo(destination)) {
-            copyRecursively(original, destination)
-            check(deleteRecursively(original)) { "Copied the item but could not remove the original." }
+        originals.forEach { source ->
+            require(!destinationRoot.toPath().startsWith(source.toPath())) {
+                "A folder cannot be copied or moved into itself."
+            }
+            require(!File(destinationRoot, source.name).exists()) {
+                "An item named ${source.name} already exists in the destination."
+            }
         }
-        return destination
+        return originals to destinationRoot
     }
 
     private fun requireDirectory(directory: File): File {
