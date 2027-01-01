@@ -749,7 +749,7 @@ private fun shareFiles(context: android.content.Context, files: List<File>) {
         files.forEach { file ->
             uris += FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         }
-        val intent = if (uris.size == 1) {
+        val intent = (if (uris.size == 1) {
             Intent(Intent.ACTION_SEND).apply {
                 type = android.webkit.MimeTypeMap.getSingleton()
                     .getMimeTypeFromExtension(files.first().extension.lowercase(Locale.ROOT)) ?: "*/*"
@@ -760,7 +760,7 @@ private fun shareFiles(context: android.content.Context, files: List<File>) {
                 type = "*/*"
                 putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
             }
-        }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(Intent.createChooser(intent, "Share files"))
     }.onFailure {
         Toast.makeText(context, "Unable to share the selected files", Toast.LENGTH_SHORT).show()
