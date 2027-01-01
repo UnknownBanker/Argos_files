@@ -40,6 +40,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
@@ -97,6 +98,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.argos.files.data.ArchiveRepository
 import com.argos.files.data.BookmarksRepository
+import com.argos.files.data.FileCategory
 import com.argos.files.data.FileEntry
 import com.argos.files.data.LocalFileRepository
 import com.argos.files.data.RecentFilesRepository
@@ -237,6 +239,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var recentFiles by remember(recentRepository) { mutableStateOf(recentRepository.list()) }
     var starredItems by remember(bookmarksRepository) { mutableStateOf(bookmarksRepository.list()) }
     var query by remember { mutableStateOf("") }
+    var activeCategory by remember { mutableStateOf<FileCategory?>(null) }
     var searchOpen by remember { mutableStateOf(false) }
     var showHidden by remember { mutableStateOf(false) }
     var sort by remember { mutableStateOf(FileSort.NAME) }
@@ -256,8 +259,8 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var previewImage by remember { mutableStateOf<File?>(null) }
     var previewPdf by remember { mutableStateOf<File?>(null) }
 
-    LaunchedEffect(currentDirectory, refreshVersion, permissionCheck, query, showHidden) {
-        viewModel.load(currentDirectory, query.trim(), showHidden)
+    LaunchedEffect(currentDirectory, refreshVersion, permissionCheck, query, showHidden, activeCategory) {
+        viewModel.load(currentDirectory, query.trim(), showHidden, activeCategory)
         selectedPaths = emptySet()
     }
 
@@ -315,9 +318,10 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                 modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (currentDirectory != root || selectedPaths.isNotEmpty()) {
+                if (currentDirectory != root || selectedPaths.isNotEmpty() || activeCategory != null) {
                     IconButton(onClick = {
                         if (selectedPaths.isNotEmpty()) selectedPaths = emptySet()
+                        else if (activeCategory != null) activeCategory = null
                         else currentDirectory.parentFile?.let { parent ->
                             if (parent.canonicalFile.toPath().startsWith(root.toPath())) currentDirectory = parent
                         }
@@ -330,7 +334,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         if (selectedPaths.isEmpty()) {
-                            if (currentDirectory == root) currentStorageLabel else currentDirectory.name
+                            activeCategory?.label ?: if (currentDirectory == root) currentStorageLabel else currentDirectory.name
                         } else "${selectedPaths.size} selected",
                         color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -394,7 +398,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                 }
             }
 
-            if (currentDirectory == root && query.isBlank() && selectedPaths.isEmpty()) {
+            if (currentDirectory == root && query.isBlank() && selectedPaths.isEmpty() && activeCategory == null) {
                 val storage = remember(root, refreshVersion) {
                     runCatching {
                         StatFs(root.absolutePath).let { it.totalBytes to it.availableBytes }
@@ -456,7 +460,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
 
             val breadcrumbSegments = currentDirectory.relativeTo(root).path
                 .split(File.separatorChar).filter { it.isNotBlank() }
-            if (selectedPaths.isEmpty()) {
+            if (selectedPaths.isEmpty() && activeCategory == null) {
                 var breadcrumbPath = root
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
@@ -507,13 +511,44 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
             when {
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
                 error != null -> EmptyState("Unable to open folder", error!!, onRetry = ::reload)
-                visibleEntries.isEmpty() && !(currentDirectory == root && query.isBlank() && (recentFiles.isNotEmpty() || starredItems.isNotEmpty())) -> EmptyState(
+                visibleEntries.isEmpty() && !(currentDirectory == root && query.isBlank() && activeCategory == null && (recentFiles.isNotEmpty() || starredItems.isNotEmpty())) -> EmptyState(
                     if (query.isEmpty()) "This folder is empty" else "No matching files",
                     if (query.isEmpty()) "Create a folder or copy files here to get started." else "Try a different search.",
                     onRetry = null
                 )
                 else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    if (currentDirectory == root && query.isBlank() && starredItems.isNotEmpty()) {
+                    if (currentDirectory == root && query.isBlank() && activeCategory == null && selectedPaths.isEmpty()) {
+                item(key = "file-categories") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Categories", color = Ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 20.dp))
+                        LazyRow(
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(FileCategory.values().toList(), key = { it.name }) { category ->
+                                Surface(
+                                    color = SurfaceTone,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.width(112.dp).clickable {
+                                        activeCategory = category
+                                        currentDirectory = root
+                                        query = ""
+                                    }
+                                ) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Icon(categoryIcon(category), contentDescription = null, tint = Blue, modifier = Modifier.size(24.dp))
+                                        Text(category.label, color = Ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (currentDirectory == root && query.isBlank() && activeCategory == null && starredItems.isNotEmpty()) {
                         item(key = "starred-files") {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp),
@@ -550,7 +585,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                             }
                         }
                     }
-                    if (currentDirectory == root && query.isBlank() && recentFiles.isNotEmpty()) {
+                    if (currentDirectory == root && query.isBlank() && activeCategory == null && recentFiles.isNotEmpty()) {
                         item(key = "recent-files") {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp),
@@ -591,13 +626,14 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                         FileRow(
                             entry = entry,
                             selected = selected,
-                            showParentPath = query.isNotBlank(),
+                            showParentPath = query.isNotBlank() || activeCategory != null,
                             onClick = {
                                 if (selectedPaths.isNotEmpty()) {
                                     selectedPaths = if (selected) selectedPaths - entry.path else selectedPaths + entry.path
                                 } else if (entry.isDirectory) {
                                     currentDirectory = entry.file
                                     query = ""
+                                    activeCategory = null
                                 } else {
                                     runCatching { recentRepository.record(entry.file) }
                                     recentFiles = recentRepository.list()
@@ -648,6 +684,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                 currentRoot = location.root
                                 currentDirectory = location.root
                                 query = ""
+                                activeCategory = null
                                 searchOpen = false
                                 selectedPaths = emptySet()
                                 transferFiles = emptyList()
