@@ -260,6 +260,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var previewImage by remember { mutableStateOf<File?>(null) }
     var previewPdf by remember { mutableStateOf<File?>(null) }
     var textEditorFile by remember { mutableStateOf<File?>(null) }
+    var previewArchive by remember { mutableStateOf<File?>(null) }
 
     LaunchedEffect(currentDirectory, refreshVersion, permissionCheck, query, showHidden, activeCategory) {
         viewModel.load(currentDirectory, query.trim(), showHidden, activeCategory)
@@ -541,6 +542,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                                     isImageFile(recent.extension) -> previewImage = recent.file
                                                     recent.extension == "pdf" -> previewPdf = recent.file
                                                     isTextFile(recent.extension) -> textEditorFile = recent.file
+                                                    recent.extension == "zip" -> previewArchive = recent.file
                                                     else -> openFile(context, recent.file)
                                                 }
                                             }
@@ -655,6 +657,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                         isImageFile(entry.extension) -> previewImage = entry.file
                                         entry.extension == "pdf" -> previewPdf = entry.file
                                         isTextFile(entry.extension) -> textEditorFile = entry.file
+                                        entry.extension == "zip" -> previewArchive = entry.file
                                         else -> openFile(context, entry.file)
                                     }
                                 }
@@ -679,7 +682,8 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                             },
                             onExtract = {
                                 runOperation(block = { archiveRepository.extractToNewFolder(entry.file) })
-                            }
+                            },
+                            onBrowseArchive = { previewArchive = entry.file }
                         )
                     }
                 }
@@ -706,6 +710,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                 previewImage = null
                                 previewPdf = null
                                 textEditorFile = null
+                                previewArchive = null
                                 storageDialogOpen = false
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -778,6 +783,16 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     previewPdf?.let { pdfFile ->
         PdfPreviewDialog(file = pdfFile, onDismiss = { previewPdf = null })
     }
+    previewArchive?.let { archiveFile ->
+        ArchiveBrowserDialog(
+            archive = archiveFile,
+            repository = archiveRepository,
+            onDismiss = { previewArchive = null },
+            onExtractEntry = { entryName ->
+                runOperation(block = { archiveRepository.extractEntry(archiveFile, entryName, currentDirectory) })
+            }
+        )
+    }
     textEditorFile?.let { textFile ->
         TextEditorDialog(
             file = textFile,
@@ -830,7 +845,8 @@ private fun FileRow(
     onDelete: () -> Unit,
     onShare: () -> Unit,
     onCompress: () -> Unit,
-    onExtract: () -> Unit
+    onExtract: () -> Unit,
+    onBrowseArchive: () -> Unit
 ) {
     var menuOpen by remember(entry.path) { mutableStateOf(false) }
     Row(
@@ -870,6 +886,7 @@ private fun FileRow(
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("Share") }, onClick = { menuOpen = false; onShare() })
                     if (entry.extension.equals("zip", ignoreCase = true)) {
+                        DropdownMenuItem(text = { Text("Browse archive") }, onClick = { menuOpen = false; onBrowseArchive() })
                         DropdownMenuItem(text = { Text("Extract to folder") }, onClick = { menuOpen = false; onExtract() })
                     } else {
                         DropdownMenuItem(text = { Text("Compress to ZIP") }, onClick = { menuOpen = false; onCompress() })
