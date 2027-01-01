@@ -632,9 +632,10 @@ private fun formatDate(timestamp: Long): String =
 
 @Composable
 private fun ImagePreviewDialog(file: File, onDismiss: () -> Unit) {
-    val bitmap by produceState<Bitmap?>(initialValue = null, file) {
-        value = withContext(Dispatchers.IO) { decodePreviewBitmap(file) }
+    val imageResult by produceState<Result<Bitmap?>?>(initialValue = null, file) {
+        value = withContext(Dispatchers.IO) { runCatching { decodePreviewBitmap(file) } }
     }
+    val bitmap = imageResult?.getOrNull()
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             color = Color(0xFF171717),
@@ -649,13 +650,17 @@ private fun ImagePreviewDialog(file: File, onDismiss: () -> Unit) {
                         Icon(Icons.Default.Close, contentDescription = "Close image")
                     }
                 }
-                if (bitmap == null) {
+                if (imageResult == null) {
                     Box(Modifier.fillMaxWidth().height(360.dp), contentAlignment = Alignment.Center) {
                         androidx.compose.material3.CircularProgressIndicator(color = Color.White)
                     }
+                } else if (bitmap == null) {
+                    Box(Modifier.fillMaxWidth().height(360.dp), contentAlignment = Alignment.Center) {
+                        Text("Unable to preview this image", color = Color.White)
+                    }
                 } else {
                     Image(
-                        bitmap = bitmap!!.asImageBitmap(),
+                        bitmap = bitmap.asImageBitmap(),
                         contentDescription = file.name,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 600.dp)
