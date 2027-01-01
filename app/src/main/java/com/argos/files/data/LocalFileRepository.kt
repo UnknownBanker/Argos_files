@@ -52,6 +52,40 @@ class LocalFileRepository(
         )
     }
 
+    fun searchByExtensions(
+        directory: File,
+        extensions: Set<String>,
+        includeHidden: Boolean = false,
+        maxResults: Int = 500
+    ): List<FileEntry> {
+        val start = requireDirectory(directory)
+        require(extensions.isNotEmpty()) { "Select a file category." }
+        require(maxResults > 0) { "The result limit must be positive." }
+        val allowed = extensions.map { it.lowercase() }.toSet()
+        val pending = ArrayDeque<File>()
+        val visited = HashSet<String>()
+        val results = ArrayList<FileEntry>()
+        pending.add(start)
+
+        while (pending.isNotEmpty() && results.size < maxResults) {
+            val current = pending.removeLast()
+            val canonical = runCatching { current.canonicalFile }.getOrNull() ?: continue
+            if (!isInsideStorage(canonical) || !visited.add(canonical.path)) continue
+            val children = runCatching { current.listFiles()?.toList() }.getOrNull() ?: continue
+            for (child in children) {
+                if (results.size >= maxResults) break
+                if (Files.isSymbolicLink(child.toPath())) continue
+                if (!includeHidden && child.name.startsWith(".")) continue
+                if (child.isFile && child.extension.lowercase() in allowed) {
+                    results.add(FileEntry(child))
+                } else if (child.isDirectory) {
+                    pending.add(child)
+                }
+            }
+        }
+        return results.sortedWith(compareByDescending<FileEntry> { it.modifiedAt }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+    }
+
     fun createFolder(parent: File, name: String): File {
         val directory = requireDirectory(parent)
         val destination = File(directory, validateName(name))
