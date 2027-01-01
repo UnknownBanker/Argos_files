@@ -56,7 +56,8 @@
 - [x] Selective ZIP extraction for files/folders and extract-and-open for individual files (device/integration validation still required).
 - [ ] Encrypted archive support.
 - [x] In-app image, text and JSON previews; other supported formats open through Android handlers.
-- [ ] In-app PDF preview and APK information viewer.
+- [x] Bounded in-app first-page PDF preview using Android PdfRenderer.
+- [ ] APK information viewer.
 - [x] Storage usage overview for mounted shared-storage volumes using Android filesystem capacity data (device validation still required).
 - [ ] Optional network storage providers after license/security review.
 - [ ] Optional root integration only after a dedicated threat model.
