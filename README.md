@@ -16,7 +16,7 @@ An Android file manager built with Kotlin, Jetpack Compose and Material Design 3
 - Android 11+ all-files access status check and system-settings permission handoff.
 - Folder navigation with clickable storage breadcrumbs and switchable list/grid layouts.
 - Direct browsing and batch transfers across discovered internal and mounted removable-storage roots.
-- Real directory contents, real Downloads plus recursive Images/Videos/Audio/Documents/APKs categories, persistent recent files and a Starred collection; no fabricated sample data.
+- Real directory contents, real Downloads plus recursive Images/Videos/Audio/Documents/APKs categories, persistent recent files and a Starred collection across mounted storage roots; no fabricated sample data.
 - Folder-first listing, name/modified/size sorting and hidden-file visibility.
 - Debounced recursive name search with hidden-file filtering and a bounded result set.
 - Create empty files and folders, rename, delete, inspect properties, multi-select, copy and move.
