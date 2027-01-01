@@ -86,7 +86,7 @@ fun ArgosApp(
         entries = folder.listFiles()?.filter { it.exists() }?.sortedWith(
             compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase() }
         ).orEmpty()
-        errorMessage = if (!folder.canRead()) "या फोल्डरला वाचण्याची परवानगी नाही." else null
+        errorMessage = if (!folder.canRead()) "This folder cannot be read." else null
     }
 
     fun openRoot() {
@@ -108,7 +108,7 @@ fun ArgosApp(
     ) { results ->
         accessGranted = results.values.all { it }
         if (accessGranted) openRoot()
-        else errorMessage = "फाइल्स पाहण्यासाठी स्टोरेज परवानगी आवश्यक आहे."
+        else errorMessage = "Storage permission is required to browse files."
     }
 
     fun requestAccess() {
@@ -155,13 +155,13 @@ fun ArgosApp(
         ) {
             Text("Argos Files", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(
-                "फाइल्स पाहण्यासाठी All files access परवानगी आवश्यक आहे.",
+                "All files access is required to browse files.",
                 modifier = Modifier.padding(top = 12.dp, bottom = 20.dp),
                 style = MaterialTheme.typography.bodyMedium
             )
-            Button(onClick = { requestAccess() }) { Text("परवानगी द्या") }
+            Button(onClick = { requestAccess() }) { Text("Grant permission") }
             if (permissionAttempted) {
-                Text("परवानगी दिल्यानंतर ॲपमध्ये परत या.", modifier = Modifier.padding(top = 12.dp))
+                Text("Return to the app after granting access.", modifier = Modifier.padding(top = 12.dp))
             }
         }
         return
@@ -185,13 +185,13 @@ fun ArgosApp(
                         IconButton(onClick = {
                             folderStack.removeAt(folderStack.lastIndex)
                             refresh(folderStack.last())
-                        }) { Icon(Icons.Default.ArrowBack, contentDescription = "मागे") }
+                        }) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
                     }
                 },
                 actions = {
-                    IconButton(onClick = { refresh() }) { Icon(Icons.Default.Refresh, contentDescription = "रिफ्रेश") }
+                    IconButton(onClick = { refresh() }) { Icon(Icons.Default.Refresh, contentDescription = "Refresh") }
                     IconButton(onClick = { newFolderName = ""; newFolderDialog = true }) {
-                        Icon(Icons.Default.CreateNewFolder, contentDescription = "नवीन फोल्डर")
+                        Icon(Icons.Default.CreateNewFolder, contentDescription = "New folder")
                     }
                 }
             )
@@ -206,12 +206,12 @@ fun ArgosApp(
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = { Text("फाइल किंवा फोल्डर शोधा") },
+                placeholder = { Text("Search files and folders") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
             )
             errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Text(
-                "${entries.size} घटक",
+                "${entries.size} items",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -236,7 +236,7 @@ fun ArgosApp(
                                         Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
                                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     )
-                                }.onFailure { errorMessage = it.message ?: "फाइल उघडता आली नाही." }
+                                }.onFailure { errorMessage = it.message ?: "Unable to open file." }
                             }
                         }.padding(vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -249,7 +249,7 @@ fun ArgosApp(
                         Column(modifier = Modifier.weight(1f).padding(start = 14.dp)) {
                             Text(file.name, fontWeight = FontWeight.Medium, maxLines = 1)
                             Text(
-                                if (file.isDirectory) "फोल्डर" else "${file.length()} bytes · ${DateFormat.getDateInstance().format(Date(file.lastModified()))}",
+                                if (file.isDirectory) "Folder" else "${file.length()} bytes · ${DateFormat.getDateInstance().format(Date(file.lastModified()))}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -263,13 +263,13 @@ fun ArgosApp(
     if (newFolderDialog) {
         AlertDialog(
             onDismissRequest = { newFolderDialog = false },
-            title = { Text("नवीन फोल्डर") },
+            title = { Text("New folder") },
             text = {
                 OutlinedTextField(
                     value = newFolderName,
                     onValueChange = { newFolderName = it },
                     singleLine = true,
-                    label = { Text("फोल्डरचे नाव") }
+                    label = { Text("Folderचे नाव") }
                 )
             },
             confirmButton = {
@@ -278,12 +278,12 @@ fun ArgosApp(
                     if (name.isNotEmpty() && !name.contains('/') && !name.contains('\\')) {
                         val created = File(currentFolder, name).mkdir()
                         if (created) refresh()
-                        else errorMessage = "फोल्डर तयार करता आला नाही."
+                        else errorMessage = "Folder तयार करता आला नाही."
                     }
                     newFolderDialog = false
-                }) { Text("तयार करा") }
+                }) { Text("Create") }
             },
-            dismissButton = { TextButton(onClick = { newFolderDialog = false }) { Text("रद्द करा") } }
+            dismissButton = { TextButton(onClick = { newFolderDialog = false }) { Text("Cancel") } }
         )
     }
 }
