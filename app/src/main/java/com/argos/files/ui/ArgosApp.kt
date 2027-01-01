@@ -35,6 +35,8 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
@@ -210,6 +212,8 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var deleteTargets by remember { mutableStateOf<List<File>>(emptyList()) }
     var nameInput by remember { mutableStateOf("") }
     var selectedPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var transferFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+    var transferMode by remember { mutableStateOf("Copy") }
     var operationError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(currentDirectory, refreshVersion, permissionCheck) {
@@ -237,12 +241,15 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     }
 
     fun reload() { refreshVersion++ }
-    fun runOperation(block: suspend () -> Unit) {
+    fun runOperation(block: suspend () -> Unit, onSuccess: () -> Unit = {}) {
         scope.launch {
             operationError = null
             val result = runCatching { withContext(Dispatchers.IO) { block() } }
             result.onFailure { operationError = it.message ?: "The operation failed." }
-            if (result.isSuccess) reload()
+            if (result.isSuccess) {
+                reload()
+                onSuccess()
+            }
         }
     }
 
@@ -287,6 +294,18 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                     }
                 }
                 if (selectedPaths.isNotEmpty()) {
+                    IconButton(onClick = {
+                        transferFiles = entries.filter { it.path in selectedPaths }.map { it.file }
+                        transferMode = "Copy"
+                        selectedPaths = emptySet()
+                        currentDirectory = root
+                    }) { Icon(Icons.Default.ContentCopy, contentDescription = "Copy selected", tint = Ink) }
+                    IconButton(onClick = {
+                        transferFiles = entries.filter { it.path in selectedPaths }.map { it.file }
+                        transferMode = "Move"
+                        selectedPaths = emptySet()
+                        currentDirectory = root
+                    }) { Icon(Icons.Default.DriveFileMove, contentDescription = "Move selected", tint = Ink) }
                     IconButton(onClick = { deleteTargets = entries.filter { it.path in selectedPaths }.map { it.file } }) {
                         Icon(Icons.Default.Delete, contentDescription = "Delete selected", tint = Ink)
                     }
@@ -304,6 +323,29 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                         DropdownMenuItem(text = { Text(if (showHidden) "Hide hidden files" else "Show hidden files") }, onClick = { showHidden = !showHidden; menuOpen = false })
                         DropdownMenuItem(text = { Text("Refresh") }, onClick = { reload(); menuOpen = false }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
                     }
+                }
+            }
+
+            if (transferFiles.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Choose destination for ${transferFiles.size} item(s)", color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        val filesToTransfer = transferFiles
+                        val destination = currentDirectory
+                        val moving = transferMode == "Move"
+                        runOperation(
+                            block = {
+                                filesToTransfer.forEach { file ->
+                                    if (moving) repository.move(file, destination) else repository.copy(file, destination)
+                                }
+                            },
+                            onSuccess = { transferFiles = emptyList() }
+                        )
+                    }) { Text("${transferMode} here") }
+                    TextButton(onClick = { transferFiles = emptyList() }) { Text("Cancel") }
                 }
             }
 
@@ -400,7 +442,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
             onConfirm = {
                 val name = nameInput
                 createDialog = false
-                runOperation { repository.createFolder(currentDirectory, name) }
+                runOperation(block = { repository.createFolder(currentDirectory, name) })
             }
         )
     }
@@ -414,7 +456,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
             onConfirm = {
                 val name = nameInput
                 renameTarget = null
-                runOperation { repository.rename(target, name) }
+                runOperation(block = { repository.rename(target, name) })
             }
         )
     }
@@ -428,7 +470,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                     val targets = deleteTargets
                     deleteTargets = emptyList()
                     selectedPaths = emptySet()
-                    runOperation { repository.delete(targets) }
+                    runOperation(block = { repository.delete(targets) })
                 }) { Text("Delete", color = Color(0xFFB3261E)) }
             },
             dismissButton = { TextButton(onClick = { deleteTargets = emptyList() }) { Text("Cancel") } }
