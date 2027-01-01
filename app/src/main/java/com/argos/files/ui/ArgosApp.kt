@@ -607,7 +607,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                         Surface(
                                             color = SurfaceTone,
                                             shape = RoundedCornerShape(14.dp),
-                                            modifier = Modifier.width(160.dp).clickable {
+                                            modifier = Modifier.width(112.dp).clickable {
                                                 runCatching { recentRepository.record(recent.file) }
                                                 recentFiles = recentRepository.list()
                                                 historyRecords = recentRepository.history()
@@ -646,7 +646,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                 Surface(
                                     color = SurfaceTone,
                                     shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier.width(112.dp).clickable {
+                                    modifier = Modifier.width(76.dp).clickable {
                                         query = ""
                                         if (category == FileCategory.DOWNLOADS) {
                                             val downloads = File(root, "Download")
