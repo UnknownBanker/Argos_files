@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sort
@@ -150,7 +149,6 @@ fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     var sortDescending by remember { mutableStateOf(false) }
     var gridView by remember { mutableStateOf(false) }
     var showShortcutsDialog by remember { mutableStateOf(false) }
-    var showStorageLocationsDialog by remember { mutableStateOf(false) }
     var showStorageUsageDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
     var archiveViewerFile by remember { mutableStateOf<DocumentFile?>(null) }
@@ -269,26 +267,6 @@ fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
         browserState.errorMessage?.let { message ->
             snackbarHostState.showSnackbar(message)
             browserViewModel.clearError()
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        val preferences = context.getSharedPreferences("argos_files", android.content.Context.MODE_PRIVATE)
-        val savedUri = preferences.getString("last_opened_tree_uri", null)
-        if (savedUri != null) {
-            val treeUri = runCatching { Uri.parse(savedUri) }.getOrNull()
-            val hasPersistedAccess = treeUri != null && context.contentResolver.persistedUriPermissions.any {
-                it.uri == treeUri && it.isReadPermission && it.isWritePermission
-            }
-            val root = if (hasPersistedAccess) {
-                runCatching { DocumentFile.fromTreeUri(context, treeUri!!) }.getOrNull()
-            } else null
-            if (root != null) {
-                browserViewModel.openFolder(root, resetStack = true)
-                recordRecent(listOf(root))
-            } else {
-                preferences.edit().remove("last_opened_tree_uri").apply()
-            }
         }
     }
 
@@ -712,19 +690,17 @@ fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
         }
     }
 
-    fun openInternalStorage() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            showStorageLocationsDialog = false
-            folderPicker.launch(null)
-        } else if (!StorageAccessManager.hasAllFilesAccess()) {
-            requestAllFilesAccess()
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (StorageAccessManager.hasAllFilesAccess()) {
+                openDirectStorageFolder(StorageAccessManager.primarySharedStorageRoot())
+            } else {
+                requestAllFilesAccess()
+            }
         } else {
-            openDirectStorageFolder(StorageAccessManager.primarySharedStorageRoot())
+            // Older Android versions use SAF as the compatible folder-access fallback.
+            folderPicker.launch(null)
         }
-    }
-
-    fun openAppPrivateStorage() {
-        openDirectStorageFolder(StorageAccessManager.appPrivateRoot(context))
     }
 
 
@@ -790,54 +766,6 @@ fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
             onExtractAndOpen = { entryIndex ->
                 executeExtractSelected(archive, setOf(entryIndex), openAfterExtractIndex = entryIndex)
             }
-        )
-    }
-
-    if (showStorageLocationsDialog) {
-        val sharedVolumes = StorageAccessManager.availableSharedVolumes(context)
-        AlertDialog(
-            onDismissRequest = { showStorageLocationsDialog = false },
-            title = { Text("Storage locations") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        "To manage files across shared storage, Android requires special access. You can still choose an individual folder with the system folder picker.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    TextButton(onClick = { openInternalStorage() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Internal shared storage", modifier = Modifier.fillMaxWidth())
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && StorageAccessManager.hasAllFilesAccess()) {
-                        sharedVolumes.filterNot { it.isPrimary }.forEach { location ->
-                            TextButton(onClick = { openDirectStorageFolder(location.root) }, modifier = Modifier.fillMaxWidth()) {
-                                Text((if (location.isRemovable) "Removable · " else "Storage · ") + location.name)
-                            }
-                        }
-                        if (sharedVolumes.none { !it.isPrimary }) {
-                            Text("No mounted SD card or USB storage found.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        Text("SD card and USB root access requires All files access.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        TextButton(onClick = { showStorageLocationsDialog = false; folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Choose SD card or USB folder", modifier = Modifier.fillMaxWidth())
-                        }
-                    }
-                    TextButton(onClick = { openAppPrivateStorage() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Argos Files private storage", modifier = Modifier.fillMaxWidth())
-                    }
-                    TextButton(onClick = { showStorageLocationsDialog = false; folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Choose another folder", modifier = Modifier.fillMaxWidth())
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !StorageAccessManager.hasAllFilesAccess()) {
-                        Button(onClick = { requestAllFilesAccess() }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Grant All files access")
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showStorageLocationsDialog = false }) { Text("Close") } }
         )
     }
 
@@ -1289,21 +1217,6 @@ fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-                Surface(
-                    onClick = { showStorageLocationsDialog = true },
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.primary
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Default.Storage, contentDescription = null)
-                        Text("Storage", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                    }
                 }
             }
             if (currentFolder != null && folderStack.isNotEmpty()) {
