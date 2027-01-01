@@ -70,4 +70,4 @@ Material Files, Amaze File Manager and Fossify File Manager are reference projec
 
 ## Development status
 
-The direct-filesystem baseline and core browsing operations are implemented. Video/audio viewers, full file history, detailed storage analysis, determinate background-operation progress, richer file details, broader automated tests and full UI comparison against the supplied Files by Google APK remain to be completed. Build, lint, unit-test and real-device validation have not yet been performed in this environment.
+The direct-filesystem baseline and core browsing operations are implemented. In-app video/audio playback and full file history, detailed storage analysis, determinate background-operation progress, richer file details, broader automated tests and full UI comparison against the supplied Files by Google APK remain to be completed. Build, lint, unit-test and real-device validation have not yet been performed in this environment.
