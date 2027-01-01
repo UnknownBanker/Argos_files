@@ -34,6 +34,7 @@ The version catalog currently pins:
 - Gradle 9.9.4
 - Kotlin 2.5.0
 - Jetpack Compose BOM 2026.12.00
+- AndroidX Lifecycle 2.11.1 (ViewModel + Compose)
 - Android compile SDK 37.2; target SDK 37; minimum SDK 26
 
 ## Build locally
