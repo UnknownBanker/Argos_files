@@ -49,7 +49,10 @@ fun TextEditorDialog(
             runCatching {
                 val safeFile = requireSafeEditableFile(file, allowedRoots)
                 require(safeFile.length() <= MAX_EDITABLE_BYTES) { "Files larger than 2 MB cannot be edited here." }
-                safeFile.readText(Charsets.UTF_8)
+                val readOptions = setOf(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)
+                Files.newByteChannel(safeFile.toPath(), readOptions).use { channel ->
+                    Channels.newInputStream(channel).use { input -> input.readBytes().toString(Charsets.UTF_8) }
+                }
             }
         }
         result.onSuccess { content = it }.onFailure { loadError = it.message ?: "Unable to read this file." }
