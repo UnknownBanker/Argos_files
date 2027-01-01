@@ -409,7 +409,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                     IconButton(onClick = {
                         val sources = entries.filter { it.path in selectedPaths }.map { it.file }
                         selectedPaths = emptySet()
-                        runOperation(block = { archiveRepository.createZip(sources, currentDirectory, "Archive") })
+                        runOperation(block = { archiveRepository.createZip(sources, currentDirectory, "Archive") { done, total -> viewModel.updateOperationProgress("Creating ZIP", done, total) } })
                     }) { Icon(Icons.Default.Archive, contentDescription = "Compress selected", tint = Ink) }
                     IconButton(onClick = {
                         transferFiles = entries.filter { it.path in selectedPaths }.map { it.file }
@@ -506,9 +506,9 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                         runOperation(
                             block = {
                                 if (moving) {
-                                    movedFiles = activeRepository.moveAll(filesToTransfer, destination)
+                                    movedFiles = activeRepository.moveAll(filesToTransfer, destination) { done, total -> viewModel.updateOperationProgress("Moving files", done, total) }
                                 } else {
-                                    activeRepository.copyAll(filesToTransfer, destination)
+                                    activeRepository.copyAll(filesToTransfer, destination) { done, total -> viewModel.updateOperationProgress("Copying files", done, total) }
                                 }
                             },
                             onSuccess = {
@@ -574,7 +574,17 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                 Text(operationError!!, color = Color(0xFFB3261E), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
             }
             if (browserState.isOperating) {
-                androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                val progress = browserState.operationProgress
+                if (progress != null) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(progress.label, color = Muted, style = MaterialTheme.typography.labelSmall)
+                            Text("${(progress.fraction * 100).toInt()}%", color = Muted, style = MaterialTheme.typography.labelSmall)
+                        }
+                        androidx.compose.material3.LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.fillMaxWidth())
+                        Text("${formatBytes(progress.completedBytes)} of ${formatBytes(progress.totalBytes)}", color = Muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                } else androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             Divider(color = Line)
             when {
@@ -758,11 +768,11 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                             onShare = { shareFiles(context, listOf(entry.file)) },
                             onCompress = {
                                 runOperation(block = {
-                                    archiveRepository.createZip(listOf(entry.file), currentDirectory, entry.file.nameWithoutExtension)
+                                    archiveRepository.createZip(listOf(entry.file), currentDirectory, entry.file.nameWithoutExtension) { done, total -> viewModel.updateOperationProgress("Creating ZIP", done, total) }
                                 })
                             },
                             onExtract = {
-                                runOperation(block = { archiveRepository.extractToNewFolder(entry.file) })
+                                runOperation(block = { archiveRepository.extractToNewFolder(entry.file) { done, total -> viewModel.updateOperationProgress("Extracting ZIP", done, total) } })
                             },
                             onBrowseArchive = { previewArchive = entry.file }
                         )
@@ -970,7 +980,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
             repository = archiveRepository,
             onDismiss = { previewArchive = null },
             onExtractEntry = { entryName ->
-                runOperation(block = { archiveRepository.extractEntry(archiveFile, entryName, currentDirectory) })
+                runOperation(block = { archiveRepository.extractEntry(archiveFile, entryName, currentDirectory) { done, total -> viewModel.updateOperationProgress("Extracting file", done, total) } })
             }
         )
     }
