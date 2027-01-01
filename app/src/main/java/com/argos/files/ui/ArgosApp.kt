@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Cloud
@@ -87,6 +88,7 @@ private val Soft = Color(0xFFF1F3F4)
 @Composable
 fun ArgosApp() {
     var selectedTab by remember { mutableIntStateOf(1) }
+    var browseDestination by remember { mutableStateOf("Recent") }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
@@ -108,8 +110,12 @@ fun ArgosApp() {
                 ).forEach { destination ->
                     NavigationDrawerItem(
                         label = { Text(destination) },
-                        selected = destination == "Recent",
-                        onClick = { scope.launch { drawerState.close() } },
+                        selected = destination == browseDestination,
+                        onClick = {
+                            browseDestination = destination
+                            selectedTab = 1
+                            scope.launch { drawerState.close() }
+                        },
                         modifier = Modifier.padding(horizontal = 12.dp)
                     )
                 }
@@ -145,6 +151,8 @@ fun ArgosApp() {
                 0 -> CleanScreen(Modifier.padding(insets))
                 1 -> BrowseScreen(
                     modifier = Modifier.padding(insets),
+                    destination = browseDestination,
+                    onDestinationChange = { browseDestination = it },
                     onMenuClick = { scope.launch { drawerState.open() } }
                 )
                 else -> ShareScreen(Modifier.padding(insets))
@@ -162,8 +170,47 @@ private fun DividerLine() {
 }
 
 @Composable
-private fun BrowseScreen(modifier: Modifier = Modifier, onMenuClick: () -> Unit = {}) {
+private fun DestinationScreen(
+    modifier: Modifier,
+    title: String,
+    onBack: () -> Unit
+) {
+    Column(modifier = modifier.fillMaxSize().background(Page)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 4.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Ink)
+            }
+            Text(title, color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        }
+        Box(Modifier.fillMaxSize().padding(horizontal = 28.dp), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Surface(color = Soft, shape = CircleShape, modifier = Modifier.size(88.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Folder, contentDescription = null, tint = Muted, modifier = Modifier.size(40.dp))
+                    }
+                }
+                Text("No files to show", color = Ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 18.dp))
+                Text("Files in this location will appear here.", color = Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrowseScreen(
+    modifier: Modifier = Modifier,
+    destination: String = "Recent",
+    onDestinationChange: (String) -> Unit = {},
+    onMenuClick: () -> Unit = {}
+) {
     var searchQuery by remember { mutableStateOf("") }
+    if (destination != "Recent") {
+        DestinationScreen(modifier, destination) { onDestinationChange("Recent") }
+        return
+    }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 26.dp),
