@@ -18,10 +18,19 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+data class OperationProgress(
+    val label: String,
+    val completedBytes: Long,
+    val totalBytes: Long
+) {
+    val fraction: Float get() = if (totalBytes > 0L) (completedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f
+}
+
 data class FileBrowserUiState(
     val entries: List<FileEntry> = emptyList(),
     val isLoading: Boolean = true,
     val isOperating: Boolean = false,
+    val operationProgress: OperationProgress? = null,
     val isScanningLargeFiles: Boolean = false,
     val largeFiles: List<FileEntry> = emptyList(),
     val largeFilesError: String? = null,
@@ -80,20 +89,24 @@ class FileBrowserViewModel(
         }
     }
 
+    fun updateOperationProgress(label: String, completedBytes: Long, totalBytes: Long) {
+        mutableState.update { it.copy(operationProgress = OperationProgress(label, completedBytes, totalBytes)) }
+    }
+
     fun performOperation(block: suspend () -> Unit, onSuccess: () -> Unit = {}) {
         if (mutableState.value.isOperating) return
         viewModelScope.launch {
-            mutableState.update { it.copy(isOperating = true, operationError = null) }
+            mutableState.update { it.copy(isOperating = true, operationError = null, operationProgress = null) }
             try {
                 withContext(Dispatchers.IO) { block() }
-                mutableState.update { it.copy(isOperating = false, operationError = null) }
+                mutableState.update { it.copy(isOperating = false, operationError = null, operationProgress = null) }
                 onSuccess()
             } catch (cancelled: CancellationException) {
-                mutableState.update { it.copy(isOperating = false) }
+                mutableState.update { it.copy(isOperating = false, operationProgress = null) }
                 throw cancelled
             } catch (failure: Exception) {
                 mutableState.update {
-                    it.copy(isOperating = false, operationError = failure.message ?: "The operation failed.")
+                    it.copy(isOperating = false, operationProgress = null, operationError = failure.message ?: "The operation failed.")
                 }
             }
         }
