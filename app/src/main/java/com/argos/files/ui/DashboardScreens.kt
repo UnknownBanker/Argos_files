@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,7 +67,7 @@ fun CleanDashboard(
             isLoading -> CircularProgressIndicator()
             error != null -> Text(error, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
             largeFiles.isEmpty() -> Text("No large files found.", color = Color(0xFF5F6368))
-            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            else -> LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(largeFiles, key = { it.path }) { entry ->
                     Surface(color = Color(0xFFF8F9FA), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -95,7 +96,7 @@ fun ShareDashboard(
         if (recentFiles.isEmpty()) {
             Text("Open a file to see it here.", color = Color(0xFF5F6368))
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(recentFiles, key = { it.path }) { entry ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
