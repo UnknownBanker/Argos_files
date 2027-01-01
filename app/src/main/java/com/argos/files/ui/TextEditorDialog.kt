@@ -34,7 +34,8 @@ fun TextEditorDialog(
     onSaved: () -> Unit
 ) {
     var content by remember(file) { mutableStateOf<String?>(null) }
-    var error by remember(file) { mutableStateOf<String?>(null) }
+    var loadError by remember(file) { mutableStateOf<String?>(null) }
+    var saveError by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -46,7 +47,7 @@ fun TextEditorDialog(
                 file.readText(Charsets.UTF_8)
             }
         }
-        result.onSuccess { content = it }.onFailure { error = it.message ?: "Unable to read this file." }
+        result.onSuccess { content = it }.onFailure { loadError = it.message ?: "Unable to read this file." }
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -60,8 +61,8 @@ fun TextEditorDialog(
             ) {
                 Text(file.name, style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
                 when {
-                    content == null && error == null -> CircularProgressIndicator()
-                    error != null -> Text(error!!, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+                    content == null && loadError == null -> CircularProgressIndicator()
+                    loadError != null -> Text(loadError!!, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
                     else -> OutlinedTextField(
                         value = content.orEmpty(),
                         onValueChange = { content = it },
@@ -71,6 +72,7 @@ fun TextEditorDialog(
                         label = { Text("Text content") }
                     )
                 }
+                saveError?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                     TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") }
                     TextButton(
@@ -89,11 +91,11 @@ fun TextEditorDialog(
                                     onSaved()
                                     onDismiss()
                                 }.onFailure {
-                                    error = it.message ?: "Unable to save this file."
+                                    saveError = it.message ?: "Unable to save this file."
                                 }
                             }
                         },
-                        enabled = content != null && error == null && !saving
+                        enabled = content != null && loadError == null && !saving
                     ) { Text(if (saving) "Saving…" else "Save") }
                 }
             }
