@@ -36,7 +36,7 @@ class FileBrowserViewModel(
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             if (query.isNotBlank()) delay(300)
-            mutableState.update { it.copy(isLoading = true, error = null) }
+            mutableState.update { it.copy(isLoading = true, error = null, operationError = null) }
             try {
                 val results = withContext(Dispatchers.IO) {
                     if (query.isBlank()) repository.list(directory)
@@ -54,6 +54,7 @@ class FileBrowserViewModel(
     }
 
     fun performOperation(block: suspend () -> Unit, onSuccess: () -> Unit = {}) {
+        if (mutableState.value.isOperating) return
         viewModelScope.launch {
             mutableState.update { it.copy(isOperating = true, operationError = null) }
             try {
