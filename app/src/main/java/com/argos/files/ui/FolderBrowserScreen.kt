@@ -54,13 +54,13 @@ fun FolderBrowserScreen(
                     Text(if (index == state.folderLabels.lastIndex) label else "$label  ›")
                 }
             }
-            TextButton(onClick = onToggleLayout) { Text(if (state.grid) "यादी" else "ग्रिड") }
+            TextButton(onClick = onToggleLayout) { Text(if (state.grid) "List" else "Grid") }
         }
         OutlinedTextField(
             value = state.searchQuery,
             onValueChange = { onSearchChange(it, state.recursiveSearch) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            label = { Text("या फोल्डरमध्ये शोधा") },
+            label = { Text("Search this folder") },
             singleLine = true
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -68,7 +68,7 @@ fun FolderBrowserScreen(
                 checked = state.recursiveSearch,
                 onCheckedChange = { onSearchChange(state.searchQuery, it) }
             )
-            Text("उपफोल्डर्समध्येही शोधा")
+            Text("Also search subfolders")
         }
         when {
             state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -77,11 +77,11 @@ fun FolderBrowserScreen(
             state.error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(state.error)
-                    TextButton(onClick = onRetry) { Text("पुन्हा प्रयत्न करा") }
+                    TextButton(onClick = onRetry) { Text("Try again") }
                 }
             }
             state.items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(if (state.searchQuery.isBlank()) "हा फोल्डर रिकामा आहे." else "काहीही सापडले नाही.")
+                Text(if (state.searchQuery.isBlank()) "This folder is empty." else "No matching items found.")
             }
             state.grid -> LazyVerticalGrid(
                 columns = GridCells.Adaptive(112.dp),
@@ -108,10 +108,10 @@ fun FolderBrowserScreen(
     if (state.pendingDelete.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = onCancelDelete,
-            title = { Text("फाइल्स हटवायच्या?") },
-            text = { Text("निवडलेल्या ${state.pendingDelete.size} घटकांना कायमचे हटवायचे आहे का?") },
-            confirmButton = { TextButton(onClick = onConfirmDelete) { Text("हटवा") } },
-            dismissButton = { TextButton(onClick = onCancelDelete) { Text("रद्द करा") } }
+            title = { Text("Delete files?") },
+            text = { Text("Permanently delete ${state.pendingDelete.size} selected items?") },
+            confirmButton = { TextButton(onClick = onConfirmDelete) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = onCancelDelete) { Text("Cancel") } }
         )
     }
 }
