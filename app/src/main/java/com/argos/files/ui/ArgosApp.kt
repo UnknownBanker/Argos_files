@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -32,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -39,6 +41,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.MoreVert
@@ -46,6 +49,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Divider
@@ -569,7 +573,9 @@ private fun NameDialog(
 }
 
 private fun fileIcon(extension: String) = when (extension) {
-    "jpg", "jpeg", "png", "gif", "webp", "heic" -> Icons.Default.Description
+    "jpg", "jpeg", "png", "gif", "webp", "heic", "bmp", "svg" -> Icons.Default.Image
+    "mp4", "mkv", "mov", "webm", "avi" -> Icons.Default.VideoFile
+    "mp3", "m4a", "wav", "ogg", "flac", "aac" -> Icons.Default.AudioFile
     "pdf", "doc", "docx", "txt", "rtf", "xls", "xlsx", "ppt", "pptx" -> Icons.Default.Description
     else -> Icons.Default.InsertDriveFile
 }
@@ -582,6 +588,8 @@ private fun openFile(context: android.content.Context, file: File) {
         val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(Intent.createChooser(intent, "Open with"))
+    }.onFailure {
+        Toast.makeText(context, "Unable to open this file", Toast.LENGTH_SHORT).show()
     }
 }
 
