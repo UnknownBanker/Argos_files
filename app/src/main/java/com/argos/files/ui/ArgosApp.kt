@@ -1342,18 +1342,72 @@ private fun shareFiles(context: android.content.Context, files: List<File>) {
 }
 
 
+private data class DirectoryDetails(
+    val bytes: Long,
+    val files: Int,
+    val folders: Int
+)
+
+private fun calculateDirectoryDetails(directory: File): DirectoryDetails {
+    val pending = ArrayDeque<File>()
+    val visited = HashSet<String>()
+    pending.add(directory)
+    var bytes = 0L
+    var files = 0
+    var folders = 0
+    while (pending.isNotEmpty()) {
+        val current = pending.removeLast()
+        val canonical = runCatching { current.canonicalFile }.getOrNull() ?: continue
+        if (!visited.add(canonical.path)) continue
+        val children = current.listFiles() ?: continue
+        children.forEach { child ->
+            if (java.nio.file.Files.isSymbolicLink(child.toPath())) return@forEach
+            if (child.isDirectory) {
+                folders++
+                pending.add(child)
+            } else if (child.isFile) {
+                files++
+                bytes = (bytes + child.length()).coerceAtLeast(bytes)
+            }
+        }
+    }
+    return DirectoryDetails(bytes, files, folders)
+}
+
 @Composable
 private fun FileDetailsDialog(file: File, onDismiss: () -> Unit) {
     val mimeType = android.webkit.MimeTypeMap.getSingleton()
         .getMimeTypeFromExtension(file.extension.lowercase(Locale.ROOT)) ?: "Unknown"
+    val directoryDetails by produceState<Result<DirectoryDetails>?>(initialValue = null, file) {
+        value = if (file.isDirectory) {
+            withContext(Dispatchers.IO) { runCatching { calculateDirectoryDetails(file) } }
+        } else null
+    }
+    val stats = directoryDetails?.getOrNull()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(file.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DetailLine("Type", if (file.isDirectory) "Folder" else mimeType)
-                DetailLine("Size", if (file.isDirectory) "—" else formatBytes(file.length()))
+                if (file.isDirectory) {
+                    when {
+                        directoryDetails == null -> DetailLine("Contents", "Calculating…")
+                        stats != null -> {
+                            DetailLine("Total size", formatBytes(stats.bytes))
+                            DetailLine("Files", stats.files.toString())
+                            DetailLine("Folders", stats.folders.toString())
+                        }
+                        else -> DetailLine("Contents", "Unable to calculate folder size")
+                    }
+                } else {
+                    DetailLine("Size", formatBytes(file.length()))
+                }
                 DetailLine("Modified", formatDate(file.lastModified()))
+                DetailLine("Access", listOfNotNull(
+                    if (file.canRead()) "Readable" else null,
+                    if (file.canWrite()) "Writable" else null
+                ).ifEmpty { listOf("No access") }.joinToString(" · "))
                 DetailLine("Location", file.parent.orEmpty())
                 DetailLine("Path", file.absolutePath)
             }
