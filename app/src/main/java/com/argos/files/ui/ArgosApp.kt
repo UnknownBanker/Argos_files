@@ -251,7 +251,7 @@ private fun BrowseScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onMenuClick) { Icon(Icons.Default.Menu, contentDescription = "Open menu", tint = Ink) }
-                Text("Browse", color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text("Files", color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 IconButton(onClick = { searchFocusRequester.requestFocus() }) { Icon(Icons.Default.Search, contentDescription = "Search", tint = Ink) }
                 IconButton(onClick = { }) { Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = Ink) }
             }
@@ -269,7 +269,7 @@ private fun BrowseScreen(
                     Icon(Icons.Default.Search, contentDescription = "Search files", tint = Muted)
                     Box(Modifier.weight(1f).padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
                         if (searchQuery.isEmpty()) {
-                            Text("Search in files", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                            Text("Search in Files", color = Muted, style = MaterialTheme.typography.bodyMedium)
                         }
                         BasicTextField(
                             value = searchQuery,
