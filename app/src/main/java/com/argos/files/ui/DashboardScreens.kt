@@ -3,14 +3,18 @@ package com.argos.files.ui
 import android.os.StatFs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.InsertDriveFile
@@ -50,6 +54,7 @@ fun CleanDashboard(
         Text("Clean", color = Color(0xFF202124), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         storage?.let { (total, free) ->
             val used = (total - free).coerceAtLeast(0L)
+            val fraction = if (total > 0L) (used.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
             Surface(color = Color(0xFFF8F9FA), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -57,6 +62,9 @@ fun CleanDashboard(
                         Text("Storage overview", color = Color(0xFF202124), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
                     }
                     Text("${formatCleanBytes(used)} used", color = Color(0xFF202124), style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+                    Box(Modifier.fillMaxWidth().height(8.dp).background(Color(0xFFE5E7EB), CircleShape)) {
+                        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Color(0xFF1A73E8), CircleShape))
+                    }
                     Text("${formatCleanBytes(free)} free of ${formatCleanBytes(total)}", color = Color(0xFF5F6368), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
                     TextButton(onClick = onBrowse) { Text("Browse storage") }
                 }
