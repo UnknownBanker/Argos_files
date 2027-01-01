@@ -517,6 +517,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                 transferFiles = emptyList()
                                 starredItems = bookmarksRepository.list()
                                 recentFiles = recentRepository.list()
+                                historyRecords = recentRepository.history()
                             }
                         )
                     }) { Text("${transferMode} here") }
@@ -601,6 +602,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                             modifier = Modifier.width(160.dp).clickable {
                                                 runCatching { recentRepository.record(recent.file) }
                                                 recentFiles = recentRepository.list()
+                                                historyRecords = recentRepository.history()
                                                 when {
                                                     isImageFile(recent.extension) -> previewImage = recent.file
                                                     isTextFile(recent.extension) -> textEditorFile = recent.file
@@ -683,6 +685,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                                 else {
                                                     runCatching { recentRepository.record(starred.file) }
                                                     recentFiles = recentRepository.list()
+                                                    historyRecords = recentRepository.history()
                                                     when {
                                                         isImageFile(starred.extension) -> previewImage = starred.file
                                                         isTextFile(starred.extension) -> textEditorFile = starred.file
@@ -728,6 +731,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                 } else {
                                     runCatching { recentRepository.record(entry.file) }
                                     recentFiles = recentRepository.list()
+                                    historyRecords = recentRepository.history()
                                     when {
                                         isImageFile(entry.extension) -> previewImage = entry.file
                                         isTextFile(entry.extension) -> textEditorFile = entry.file
@@ -782,6 +786,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                 } else {
                                     runCatching { recentRepository.record(entry.file) }
                                     recentFiles = recentRepository.list()
+                                    historyRecords = recentRepository.history()
                                     when {
                                         isImageFile(entry.extension) -> previewImage = entry.file
                                         isTextFile(entry.extension) -> textEditorFile = entry.file
@@ -920,6 +925,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                         }
                         starredItems = bookmarksRepository.list()
                         recentFiles = recentRepository.list()
+                        historyRecords = recentRepository.history()
                     }
                 )
             }
@@ -974,6 +980,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
             onSaved = {
                 reload()
                 recentFiles = recentRepository.list()
+                historyRecords = recentRepository.history()
             }
         )
     }
@@ -995,6 +1002,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                             recentRepository.remove(targets)
                             starredItems = bookmarksRepository.list()
                             recentFiles = recentRepository.list()
+                            historyRecords = recentRepository.history()
                         }
                     )
                 }) { Text("Delete", color = Color(0xFFB3261E)) }
