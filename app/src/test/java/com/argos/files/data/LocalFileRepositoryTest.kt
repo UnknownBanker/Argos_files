@@ -61,6 +61,27 @@ class LocalFileRepositoryTest {
     }
 
     @Test
+    fun recursivelySearchesNestedFilesAndSkipsHiddenEntries() {
+        val nested = File(root, "folder/nested").apply { mkdirs() }
+        File(nested, "target-report.pdf").writeText("report")
+        File(nested, ".hidden-report.pdf").writeText("hidden")
+
+        val results = repository.search(root, "report")
+
+        assertEquals(listOf("target-report.pdf"), results.map { it.name })
+        assertEquals(nested.absolutePath, results.single().file.parent)
+    }
+
+    @Test
+    fun recursiveSearchHonorsResultLimit() {
+        File(root, "one.txt").writeText("1")
+        File(root, "two.txt").writeText("2")
+        File(root, "three.txt").writeText("3")
+
+        assertEquals(2, repository.search(root, ".txt", maxResults = 2).size)
+    }
+
+    @Test
     fun recursivelyDeletesSelectedDirectory() {
         val folder = File(root, "folder/child").apply { mkdirs() }
         File(folder, "data.txt").writeText("data")
