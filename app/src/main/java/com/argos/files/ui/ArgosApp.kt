@@ -935,7 +935,7 @@ private fun fileIcon(extension: String) = when (extension) {
     "mp4", "mkv", "mov", "webm", "avi" -> Icons.Default.VideoFile
     "mp3", "m4a", "wav", "ogg", "flac", "aac" -> Icons.Default.AudioFile
     "zip", "rar", "7z", "tar", "gz" -> Icons.Default.Archive
-    "pdf", "doc", "docx", "txt", "rtf", "xls", "xlsx", "ppt", "pptx" -> Icons.Default.Description
+    "pdf", "doc", "docx", "txt", "rtf", "xls", "xlsx", "ppt", "pptx", "csv", "md", "markdown", "log", "json", "xml", "yaml", "yml", "ini", "conf", "properties", "html", "css", "js", "kt", "java", "sh" -> Icons.Default.Description
     else -> Icons.Default.InsertDriveFile
 }
 
