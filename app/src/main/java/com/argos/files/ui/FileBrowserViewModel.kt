@@ -3,6 +3,7 @@ package com.argos.files.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.argos.files.data.FileCategory
 import com.argos.files.data.FileEntry
 import com.argos.files.data.LocalFileRepository
 import java.io.File
@@ -32,15 +33,18 @@ class FileBrowserViewModel(
     val state: StateFlow<FileBrowserUiState> = mutableState.asStateFlow()
     private var loadJob: Job? = null
 
-    fun load(directory: File, query: String, showHidden: Boolean) {
+    fun load(directory: File, query: String, showHidden: Boolean, category: FileCategory? = null) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             if (query.isNotBlank()) delay(300)
             mutableState.update { it.copy(isLoading = true, error = null, operationError = null) }
             try {
                 val results = withContext(Dispatchers.IO) {
-                    if (query.isBlank()) repository.list(directory)
-                    else repository.search(directory, query, includeHidden = showHidden)
+                    when {
+                        query.isNotBlank() -> repository.search(directory, query, includeHidden = showHidden)
+                        category != null -> repository.searchByExtensions(directory, category.extensions, includeHidden = showHidden)
+                        else -> repository.list(directory)
+                    }
                 }
                 mutableState.update { it.copy(entries = results, isLoading = false, error = null) }
             } catch (cancelled: CancellationException) {
