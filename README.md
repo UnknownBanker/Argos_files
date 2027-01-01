@@ -14,9 +14,9 @@ An Android file manager built with Kotlin, Jetpack Compose and Material Design 3
 
 - Direct shared-filesystem browsing through `java.io.File`.
 - Android 11+ all-files access status check and system-settings permission handoff.
-- Folder navigation with clickable storage breadcrumbs and switchable list/grid layouts.
+- Folder navigation with clickable storage breadcrumbs, search, sorting, hidden-file visibility and switchable list/grid layouts.
 - Direct browsing and batch transfers across discovered internal and mounted removable-storage roots.
-- Real directory contents, real Downloads plus recursive Images/Videos/Audio/Documents/APKs categories, persistent recent files and a Starred collection across mounted storage roots; no fabricated sample data.
+- Real directory contents, Downloads plus recursive Images/Videos/Audio/Documents/APKs categories, persistent recent files and a Starred collection across mounted storage roots; no fabricated sample data.
 - Folder-first listing, name/modified/size sorting and hidden-file visibility.
 - Debounced recursive name search with hidden-file filtering and a bounded result set.
 - Create empty files and folders, rename, delete, inspect properties, multi-select, copy and move.
@@ -72,4 +72,4 @@ Material Files, Amaze File Manager and Fossify File Manager are reference projec
 
 ## Development status
 
-The direct-filesystem baseline and core browsing operations are implemented. File details include recursive folder size, file/folder counts and read/write access metadata. Detailed storage analysis, determinate progress for copy/move/ZIP operations and additional automated test coverage have been implemented. A pixel-level comparison against the supplied Files by Google APK remains outstanding. Build, lint, unit-test and real-device validation have not yet been performed in this environment.
+The direct-filesystem baseline, core browsing operations, storage analysis, archive operations and media tools are implemented in the development branch. The Browse UI still requires screenshot-based tuning against the supplied Files by Google reference. A Debug APK workflow succeeded on commit `ca1130f`; the later UI commit `6cad592` has not yet been rebuilt. Quality checks and device-level validation on the current branch head remain outstanding.
