@@ -1,44 +1,30 @@
 package com.argos.files.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 
-private val LightColors = lightColorScheme(
-    primary = BrandBlue,
+private val ArgosLightColors = lightColorScheme(
+    primary = Color(0xFF2457D6),
     onPrimary = Color.White,
-    secondary = ColorTokens.Secondary,
-    surface = ColorTokens.Surface,
-    background = ColorTokens.Background
-)
-private val DarkColors = darkColorScheme(
-    primary = BrandBlueDark,
-    secondary = ColorTokens.SecondaryDark
+    primaryContainer = Color(0xFFE8EEFF),
+    onPrimaryContainer = Color(0xFF102B69),
+    secondary = Color(0xFF53627A),
+    onSecondary = Color.White,
+    background = Color(0xFFF7F9FC),
+    onBackground = Color(0xFF172033),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF172033),
+    surfaceVariant = Color(0xFFF0F3F8),
+    onSurfaceVariant = Color(0xFF667085),
+    outline = Color(0xFFDCE2EC)
 )
 
 @Composable
 fun ArgosFilesTheme(content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
-    val colors = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dark -> dynamicDarkColorScheme(context)
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicLightColorScheme(context)
-        dark -> DarkColors
-        else -> LightColors
-    }
-    MaterialTheme(colorScheme = colors, content = content)
-}
-
-private object ColorTokens {
-    val Secondary = Color(0xFF52627A)
-    val Surface = Color(0xFFFFFBFE)
-    val Background = Color(0xFFF7F8FC)
-    val SecondaryDark = Color(0xFFB9C7E2)
+    MaterialTheme(
+        colorScheme = ArgosLightColors,
+        content = content
+    )
 }
