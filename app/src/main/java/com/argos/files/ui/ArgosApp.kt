@@ -197,8 +197,23 @@ fun ArgosApp() {
     }
 
     fun showFolder(folder: DocumentFile) {
-        val nextStack = browserState.folderStack + folder
-        browserViewModel.openFolder(folder)
+        val current = currentFolder
+        val reversePath = mutableListOf<DocumentFile>()
+        var ancestor: DocumentFile? = folder
+        while (ancestor != null && ancestor.uri != current?.uri && reversePath.size < 64) {
+            reversePath += ancestor
+            ancestor = runCatching { ancestor.parentFile }.getOrNull()
+        }
+        val nextStack = if (current != null && ancestor?.uri == current.uri) {
+            browserState.folderStack + reversePath.asReversed()
+        } else {
+            browserState.folderStack + folder
+        }
+        if (nextStack.size > browserState.folderStack.size + 1) {
+            browserViewModel.openFolderStack(nextStack)
+        } else {
+            browserViewModel.openFolder(folder)
+        }
         recordRecent(nextStack)
         selectedUris.clear()
         selectionMode = false
