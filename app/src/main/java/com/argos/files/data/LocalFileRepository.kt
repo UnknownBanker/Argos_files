@@ -20,6 +20,37 @@ class LocalFileRepository(
             .sortedWith(compareBy<FileEntry> { !it.isDirectory }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     }
 
+    fun search(directory: File, query: String, includeHidden: Boolean = false, maxResults: Int = 500): List<FileEntry> {
+        val start = requireDirectory(directory)
+        val needle = query.trim()
+        require(needle.isNotEmpty()) { "Enter a search term." }
+        require(maxResults > 0) { "The result limit must be positive." }
+
+        val pending = ArrayDeque<File>()
+        val visited = HashSet<String>()
+        val results = ArrayList<FileEntry>()
+        pending.add(start)
+
+        while (pending.isNotEmpty() && results.size < maxResults) {
+            val current = pending.removeLast()
+            val canonical = runCatching { current.canonicalFile }.getOrNull() ?: continue
+            if (!isInsideStorage(canonical) || !visited.add(canonical.path)) continue
+            val children = runCatching { current.listFiles()?.toList() }.getOrNull() ?: continue
+            children.forEach { child ->
+                if (Files.isSymbolicLink(child.toPath())) return@forEach
+                if (!includeHidden && child.name.startsWith(".")) return@forEach
+                if (child.name.contains(needle, ignoreCase = true)) {
+                    results.add(FileEntry(child))
+                }
+                if (child.isDirectory && results.size < maxResults) pending.add(child)
+            }
+        }
+        return results.sortedWith(
+            compareBy<FileEntry> { !it.isDirectory }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+        )
+    }
+
     fun createFolder(parent: File, name: String): File {
         val directory = requireDirectory(parent)
         val destination = File(directory, validateName(name))
