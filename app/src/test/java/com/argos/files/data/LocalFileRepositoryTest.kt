@@ -203,6 +203,25 @@ class LocalFileRepositoryTest {
         repository.delete(listOf(root))
     }
 
+    @Test
+    fun copyAndMoveReportMonotonicByteProgress() {
+        val source = File(root, "progress.bin").apply { writeBytes(ByteArray(8192)) }
+        val copyTarget = repository.createFolder(root, "progress-copy")
+        val copyUpdates = mutableListOf<Pair<Long, Long>>()
+        repository.copyAll(listOf(source), copyTarget) { done, total -> copyUpdates += done to total }
+        assertTrue(copyUpdates.isNotEmpty())
+        assertEquals(8192L, copyUpdates.last().first)
+        assertTrue(copyUpdates.all { it.first in 0L..it.second })
+
+        val moveTarget = repository.createFolder(root, "progress-move")
+        val moveUpdates = mutableListOf<Pair<Long, Long>>()
+        repository.moveAll(listOf(source), moveTarget) { done, total -> moveUpdates += done to total }
+        assertEquals(8192L, moveUpdates.last().first)
+        assertTrue(moveUpdates.zipWithNext().all { (a, b) -> b.first >= a.first })
+    }
+
+
+
     private fun File.deleteRecursivelyForTest() {
         if (isDirectory) listFiles()?.forEach { it.deleteRecursivelyForTest() }
         delete()
