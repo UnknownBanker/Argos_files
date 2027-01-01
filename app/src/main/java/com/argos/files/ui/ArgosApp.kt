@@ -428,9 +428,9 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                         Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = Ink)
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(text = { Text("Sort by name") }, onClick = { sort = FileSort.NAME; menuOpen = false }, leadingIcon = { Icon(Icons.Default.Sort, null) })
-                        DropdownMenuItem(text = { Text("Sort by modified") }, onClick = { sort = FileSort.MODIFIED; menuOpen = false })
-                        DropdownMenuItem(text = { Text("Sort by size") }, onClick = { sort = FileSort.SIZE; menuOpen = false })
+                        DropdownMenuItem(text = { Text("Sort by name") }, onClick = { sort = FileSort.NAME; sortAscending = true; menuOpen = false }, leadingIcon = { Icon(Icons.Default.Sort, null) })
+                        DropdownMenuItem(text = { Text("Sort by modified") }, onClick = { sort = FileSort.MODIFIED; sortAscending = false; menuOpen = false })
+                        DropdownMenuItem(text = { Text("Sort by size") }, onClick = { sort = FileSort.SIZE; sortAscending = false; menuOpen = false })
                         DropdownMenuItem(text = { Text(if (sortAscending) "Descending order" else "Ascending order") }, onClick = { sortAscending = !sortAscending; menuOpen = false })
                         DropdownMenuItem(
                             text = { Text(if (isGridView) "List view" else "Grid view") },
