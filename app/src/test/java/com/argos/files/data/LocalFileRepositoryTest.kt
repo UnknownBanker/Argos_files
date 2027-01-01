@@ -55,7 +55,8 @@ class LocalFileRepositoryTest {
         assertEquals("argos", copied.readText())
         assertTrue(source.exists())
 
-        val moved = repository.move(source, destination)
+        val moveDestination = repository.createFolder(root, "move-destination")
+        val moved = repository.move(source, moveDestination)
         assertEquals("argos", moved.readText())
         assertFalse(source.exists())
     }
