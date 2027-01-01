@@ -2,35 +2,32 @@
 
 ## Principles
 
-- Keep UI, domain rules and storage providers separated.
-- Use Kotlin coroutines for I/O-bound work and cancellation.
-- Prefer Android Storage Access Framework (SAF) and user-granted URI permissions.
-- Avoid broad storage permissions when a scoped SAF grant is sufficient.
-- Treat file operations as potentially destructive: validate, report progress, handle conflicts and surface recoverable errors.
-- Keep third-party dependencies minimal and license-compatible with Apache-2.0 distribution.
+- Use direct filesystem paths for shared-storage access.
+- Keep UI, file operations and storage access responsibilities separated.
+- Run filesystem enumeration and I/O away from the main thread.
+- Validate paths and names; handle failures without silently losing data.
+- Keep dependencies minimal and license-compatible with Apache-2.0 distribution.
 
-## Planned module boundaries
+## Module boundaries
 
-The initial app is a single Android application module. The code should evolve toward these packages before splitting into Gradle modules:
+The project is a single Android application module:
 
-- `ui/`: Compose screens, navigation and Material 3 components.
-- `domain/`: use cases and file-operation contracts.
-- `data/storage/`: SAF and local storage implementations.
-- `data/remote/`: optional FTP, SFTP, SMB and WebDAV providers.
-- `model/`: immutable file and operation models.
+- `ui/`: Jetpack Compose screens and Material 3 components.
+- `data/`: direct filesystem access and file operations.
+- `domain/`: reusable file-operation rules and models when needed.
 
 ## Storage rules
 
-1. Use SAF for user-selected folders and persist only permissions explicitly granted by the user.
-2. Never assume that a filesystem path can be derived from a content URI.
-3. Do not silently overwrite files; provide explicit conflict handling.
-4. Run enumeration and file I/O off the main thread.
-5. Handle provider failures, revoked URI grants and unavailable removable storage.
+1. On Android 11+, check `Environment.isExternalStorageManager()` at launch.
+2. If access is missing, open Android's All files access settings for this app.
+3. After access is granted, open the primary shared-storage root directly.
+4. Do not use document-tree pickers, content-tree grants or alternate folder permission flows.
+5. Never claim access to other apps' private data directories.
+6. Run file enumeration and I/O off the main thread.
 
 ## Quality gates
 
-- Unit tests for domain rules and path/name validation.
-- Instrumented tests for SAF interactions where practical.
+- Unit tests for path/name validation and file-operation rules.
 - Compose UI tests for navigation and accessibility.
 - Android lint and dependency/license review.
 - Manual Debug APK workflow only for APK creation.
