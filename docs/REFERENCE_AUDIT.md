@@ -21,6 +21,20 @@ All three inspected general-purpose file-manager projects declare `android.permi
 
 This establishes that these open-source file managers do not avoid the special permission for broad shared-storage file management. If a device does not show a prompt, the permission may already have been granted, the Android version or device policy may differ, or the user may be exercising a limited media/content-picker workflow. A manifest declaration alone does not prove that a permission is currently granted or that every feature uses it.
 
+## Google Files APK inspection
+
+The supplied `Files+by+Google_1.13615.1043354034.0-release_APKPure.apk` was inspected at the binary AndroidManifest level.
+
+- Package: `com.google.android.apps.nbu.files`
+- Version: `1.13615.1043354034.0-release`
+- Minimum SDK: API 26
+- Target SDK: API 37
+- Declares `MANAGE_EXTERNAL_STORAGE`, `READ_EXTERNAL_STORAGE` and `WRITE_EXTERNAL_STORAGE`.
+
+The manifest inspection confirms that this Google Files build also includes the All files access permission declaration. It does not establish whether the permission was pre-granted on a particular phone, granted previously by the user, or requested during a particular workflow. The installed app's live permission state and device image cannot be inferred from this APK alone.
+
+Google Photos is a different, media-centric use case: photo/video viewing and user-selected media sharing can use Android media APIs and the system Photo Picker without granting broad file-manager access. That does not imply that a general-purpose file manager can browse and manage arbitrary shared-storage folders without broad access.
+
 ## UX and architecture observations
 
 - **Material Files:** modular separation of navigation, file listing, providers, viewers, archive handling and settings; uses an explanatory permission rationale instead of silently jumping to settings.
