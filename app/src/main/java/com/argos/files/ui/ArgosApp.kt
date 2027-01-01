@@ -640,7 +640,7 @@ private fun FileRow(
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("Share") }, onClick = { menuOpen = false; onShare() })
                     if (entry.extension.equals("zip", ignoreCase = true)) {
-                        DropdownMenuItem(text = { Text("Extract here") }, onClick = { menuOpen = false; onExtract() })
+                        DropdownMenuItem(text = { Text("Extract to folder") }, onClick = { menuOpen = false; onExtract() })
                     } else {
                         DropdownMenuItem(text = { Text("Compress to ZIP") }, onClick = { menuOpen = false; onCompress() })
                     }
