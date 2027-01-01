@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.argos.files.data.StorageAccessManager
 import com.argos.files.data.StorageLocation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -53,7 +54,10 @@ internal fun StorageUsageDialog(onDismiss: () -> Unit) {
             runCatching { loadStorageUsage(context) }
         }
         result.onSuccess { items = it }
-            .onFailure { errorMessage = "Storage information is currently unavailable." }
+            .onFailure { failure ->
+                if (failure is CancellationException) throw failure
+                errorMessage = "Storage information is currently unavailable."
+            }
         isLoading = false
     }
 
