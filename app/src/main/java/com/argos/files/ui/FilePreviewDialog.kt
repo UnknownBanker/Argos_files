@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -85,8 +86,9 @@ internal fun FilePreviewDialog(file: DocumentFile, onDismiss: () -> Unit) {
             }
             result.onSuccess {
                 if (isPdf) pdfBitmap = it as Bitmap else text = it as String
-            }.onFailure {
-                errorText = it.message ?: "Unable to preview this file."
+            }.onFailure { failure ->
+                if (failure is CancellationException) throw failure
+                errorText = failure.message ?: "Unable to preview this file."
             }
             loading = false
         }
