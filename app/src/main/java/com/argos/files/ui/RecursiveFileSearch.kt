@@ -7,6 +7,13 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
+internal fun matchesSearchQuery(name: String?, mimeType: String?, query: String): Boolean {
+    val needle = query.trim().lowercase(Locale.ROOT)
+    if (needle.isEmpty()) return false
+    return name.orEmpty().lowercase(Locale.ROOT).contains(needle) ||
+        mimeType.orEmpty().lowercase(Locale.ROOT).contains(needle)
+}
+
 /**
  * Searches a SAF folder tree without blocking the main thread.
  * A depth and result cap protect against unusually large or cyclic providers.
@@ -33,9 +40,7 @@ internal suspend fun searchFilesRecursively(
         for (entry in entries) {
             currentCoroutineContext().ensureActive()
             if (matches.size >= maxResults) break
-            val nameMatches = entry.name.orEmpty().lowercase(Locale.ROOT).contains(needle)
-            val typeMatches = (entry.type ?: "").lowercase(Locale.ROOT).contains(needle)
-            if (nameMatches || typeMatches) matches += entry
+            if (matchesSearchQuery(entry.name, entry.type, needle)) matches += entry
             if (entry.isDirectory && depth < maxDepth && matches.size < maxResults) {
                 visit(entry, depth + 1)
             }
