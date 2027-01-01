@@ -59,14 +59,14 @@ fun FilePreviewSheet(item: FileItem, onDismiss: () -> Unit) {
         PreviewType.EXTERNAL -> AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(item.name) },
-            text = { Text("ही फाइल Android मधील उपलब्ध ॲपमध्ये उघडली जाईल.") },
+            text = { Text("This file will open in an available Android app.") },
             confirmButton = {
                 TextButton(onClick = {
                     runCatching { openWithExternalApp(context, item.uri, item.mimeType) }
                     onDismiss()
-                }) { Text("उघडा") }
+                }) { Text("Open") }
             },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("रद्द करा") } }
+            dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
         )
     }
 }
@@ -101,11 +101,11 @@ private fun readTextPreview(context: Context, uri: Uri): String = runCatching {
     context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { reader ->
         val buffer = CharArray(MAX_TEXT_CHARS)
         val count = reader.read(buffer)
-        if (count < 0) "फाइल रिकामी आहे." else buildString {
+        if (count < 0) "The file is empty." else buildString {
             append(buffer, 0, count)
-            if (count == MAX_TEXT_CHARS) append("\n\n… पुढील मजकूर दाखवलेला नाही.")
+            if (count == MAX_TEXT_CHARS) append("\n\n… More text is not shown.")
         }
-    } ?: "फाइल वाचता आली नाही."
-}.getOrElse { "फाइल वाचता आली नाही: ${it.message.orEmpty()}" }
+    } ?: "Unable to read the file."
+}.getOrElse { "Unable to read the file: ${it.message.orEmpty()}" }
 
 private const val MAX_TEXT_CHARS = 512 * 1024
