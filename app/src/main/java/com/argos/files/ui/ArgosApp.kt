@@ -956,26 +956,26 @@ private fun PdfPreviewDialog(file: File, onDismiss: () -> Unit) {
 }
 
 private fun renderPdfPage(file: File, pageIndex: Int): Pair<Bitmap, Int> {
-    val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-    val renderer = PdfRenderer(descriptor)
-    try {
-        require(renderer.pageCount > 0) { "This PDF has no pages." }
-        val index = pageIndex.coerceIn(0, renderer.pageCount - 1)
-        val page = renderer.openPage(index)
+    ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+        val renderer = PdfRenderer(descriptor)
         try {
-            val scale = minOf(2048f / page.width, 2048f / page.height, 1f)
-            val bitmap = Bitmap.createBitmap(
-                (page.width * scale).toInt().coerceAtLeast(1),
-                (page.height * scale).toInt().coerceAtLeast(1),
-                Bitmap.Config.ARGB_8888
-            )
-            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-            return bitmap to renderer.pageCount
+            require(renderer.pageCount > 0) { "This PDF has no pages." }
+            val index = pageIndex.coerceIn(0, renderer.pageCount - 1)
+            val page = renderer.openPage(index)
+            try {
+                val scale = minOf(2048f / page.width, 2048f / page.height, 1f)
+                val bitmap = Bitmap.createBitmap(
+                    (page.width * scale).toInt().coerceAtLeast(1),
+                    (page.height * scale).toInt().coerceAtLeast(1),
+                    Bitmap.Config.ARGB_8888
+                )
+                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                return bitmap to renderer.pageCount
+            } finally {
+                page.close()
+            }
         } finally {
-            page.close()
+            renderer.close()
         }
-    } finally {
-        renderer.close()
-        descriptor.close()
     }
 }
