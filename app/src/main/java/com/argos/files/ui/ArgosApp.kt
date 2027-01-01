@@ -3,6 +3,7 @@ package com.argos.files.ui
 import android.Manifest
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -801,6 +802,9 @@ private fun shareFiles(context: android.content.Context, files: List<File>) {
                 putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
             }
         }).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val clip = ClipData.newUri(context.contentResolver, "Argos Files", uris.first())
+        uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+        intent.clipData = clip
         context.startActivity(Intent.createChooser(intent, "Share files"))
     }.onFailure {
         Toast.makeText(context, "Unable to share the selected files", Toast.LENGTH_SHORT).show()
