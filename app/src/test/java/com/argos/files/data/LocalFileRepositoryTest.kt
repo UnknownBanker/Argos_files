@@ -37,6 +37,14 @@ class LocalFileRepositoryTest {
     }
 
     @Test
+    fun createsEmptyFile() {
+        val created = repository.createFile(root, "notes.txt")
+
+        assertTrue(created.isFile)
+        assertEquals(0L, created.length())
+    }
+
+    @Test
     fun createsAndRenamesFolder() {
         val created = repository.createFolder(root, "New folder")
         val renamed = repository.rename(created, "Renamed")
