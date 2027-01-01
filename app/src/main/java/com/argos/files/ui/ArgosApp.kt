@@ -185,15 +185,41 @@ private fun DestinationScreen(
             }
             Text(title, color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         }
-        Box(Modifier.fillMaxSize().padding(horizontal = 28.dp), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Surface(color = Soft, shape = CircleShape, modifier = Modifier.size(88.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Folder, contentDescription = null, tint = Muted, modifier = Modifier.size(40.dp))
+        if (title == "Recent files") {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                items(recentItems) { recent ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { }.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(color = recent.tint.copy(alpha = 0.12f), shape = RoundedCornerShape(10.dp), modifier = Modifier.size(44.dp)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(recent.icon, contentDescription = null, tint = recent.tint, modifier = Modifier.size(24.dp))
+                            }
+                        }
+                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                            Text(recent.title, color = Ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(recent.type, color = Muted, style = MaterialTheme.typography.labelSmall)
+                        }
+                        Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = Muted)
                     }
                 }
-                Text("No files to show", color = Ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 18.dp))
-                Text("Files in this location will appear here.", color = Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        } else {
+            Box(Modifier.fillMaxSize().padding(horizontal = 28.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Surface(color = Soft, shape = CircleShape, modifier = Modifier.size(88.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Folder, contentDescription = null, tint = Muted, modifier = Modifier.size(40.dp))
+                        }
+                    }
+                    Text("No files to show", color = Ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 18.dp))
+                    Text("Files in this location will appear here.", color = Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
             }
         }
     }
