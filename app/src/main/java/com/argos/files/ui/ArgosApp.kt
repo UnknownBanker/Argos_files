@@ -764,11 +764,11 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                             onShare = { shareFiles(context, listOf(entry.file)) },
                             onCompress = {
                                 runOperation(block = {
-                                    archiveRepository.createZip(listOf(entry.file), currentDirectory, entry.file.nameWithoutExtension) { done, total -> viewModel.updateOperationProgress("Creating ZIP", done, total) }
+                                    archiveRepository.createZip(listOf(entry.file), currentDirectory, entry.file.nameWithoutExtension) { done, total -> viewModel.updateOperationProgress("Creating ZIP", done, total) } { done, total -> viewModel.updateOperationProgress("Creating ZIP", done, total) }
                                 })
                             },
                             onExtract = {
-                                runOperation(block = { archiveRepository.extractToNewFolder(entry.file) { done, total -> viewModel.updateOperationProgress("Extracting ZIP", done, total) } })
+                                runOperation(block = { archiveRepository.extractToNewFolder(entry.file) { done, total -> viewModel.updateOperationProgress("Extracting ZIP", done, total) } { done, total -> viewModel.updateOperationProgress("Extracting ZIP", done, total) } })
                             },
                             onBrowseArchive = { previewArchive = entry.file }
                         )
@@ -818,11 +818,11 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                             onShare = { shareFiles(context, listOf(entry.file)) },
                             onCompress = {
                                 runOperation(block = {
-                                    archiveRepository.createZip(listOf(entry.file), currentDirectory, entry.file.nameWithoutExtension)
+                                    archiveRepository.createZip(listOf(entry.file), currentDirectory, entry.file.nameWithoutExtension) { done, total -> viewModel.updateOperationProgress("Creating ZIP", done, total) }
                                 })
                             },
                             onExtract = {
-                                runOperation(block = { archiveRepository.extractToNewFolder(entry.file) })
+                                runOperation(block = { archiveRepository.extractToNewFolder(entry.file) { done, total -> viewModel.updateOperationProgress("Extracting ZIP", done, total) } })
                             },
                             onBrowseArchive = { previewArchive = entry.file }
                         )
