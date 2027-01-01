@@ -459,7 +459,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
             when {
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
                 error != null -> EmptyState("Unable to open folder", error!!, onRetry = ::reload)
-                visibleEntries.isEmpty() -> EmptyState(
+                visibleEntries.isEmpty() && !(currentDirectory == root && query.isBlank() && recentFiles.isNotEmpty()) -> EmptyState(
                     if (query.isEmpty()) "This folder is empty" else "No matching files",
                     if (query.isEmpty()) "Create a folder or copy files here to get started." else "Try a different search.",
                     onRetry = null
