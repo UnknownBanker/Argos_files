@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -18,6 +19,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
@@ -38,21 +41,43 @@ fun FilePreviewSheet(item: FileItem, onDismiss: () -> Unit) {
     val context = LocalContext.current
     when (previewType(item)) {
         PreviewType.IMAGE -> ModalBottomSheet(onDismissRequest = onDismiss) {
-            AsyncImage(
-                model = item.uri,
-                contentDescription = item.name,
-                modifier = Modifier.fillMaxWidth().heightIn(max = 640.dp).padding(16.dp)
-            )
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                AsyncImage(
+                    model = item.uri,
+                    contentDescription = item.name,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 640.dp)
+                )
+            }
         }
         PreviewType.TEXT -> {
             val textState = produceState<String?>(null, item.uri) {
                 value = withContext(Dispatchers.IO) { readTextPreview(context, item.uri) }
             }
             ModalBottomSheet(onDismissRequest = onDismiss) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(item.name)
-                    if (textState.value == null) CircularProgressIndicator()
-                    else Text(textState.value!!, Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()))
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    if (textState.value == null) {
+                        CircularProgressIndicator()
+                    } else {
+                        androidx.compose.material3.Surface(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Text(
+                                textState.value!!,
+                                Modifier.padding(14.dp).verticalScroll(rememberScrollState()),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
                 }
             }
         }
