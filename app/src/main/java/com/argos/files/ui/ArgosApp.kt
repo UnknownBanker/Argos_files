@@ -265,11 +265,11 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var previewArchive by remember { mutableStateOf<File?>(null) }
     var selectedTab by remember { mutableStateOf(MainTab.BROWSE) }
 
-    LaunchedEffect(currentDirectory, refreshVersion, permissionCheck, query, showHidden, activeCategory) {
+    LaunchedEffect(viewModel, currentDirectory, refreshVersion, permissionCheck, query, showHidden, activeCategory) {
         viewModel.load(currentDirectory, query.trim(), showHidden, activeCategory)
         selectedPaths = emptySet()
     }
-    LaunchedEffect(selectedTab, root) {
+    LaunchedEffect(viewModel, selectedTab, root) {
         if (selectedTab == MainTab.CLEAN) viewModel.loadLargestFiles(root)
     }
 
