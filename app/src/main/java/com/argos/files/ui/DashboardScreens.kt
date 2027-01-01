@@ -12,7 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
@@ -70,7 +70,7 @@ fun CleanDashboard(
                 items(largeFiles, key = { it.path }) { entry ->
                     Surface(color = Color(0xFFF8F9FA), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Folder, contentDescription = null, tint = Color(0xFF5F6368), modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.InsertDriveFile, contentDescription = null, tint = Color(0xFF5F6368), modifier = Modifier.size(22.dp))
                             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                                 Text(entry.name, color = Color(0xFF202124), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${formatCleanBytes(entry.sizeBytes)} · ${entry.file.parent.orEmpty()}", color = Color(0xFF5F6368), style = androidx.compose.material3.MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
