@@ -104,11 +104,12 @@ internal class FileBrowserViewModel(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = "Unable to read files in this folder."
+                        errorMessage = failure.message?.takeIf { message -> message.isNotBlank() }
+                            ?: "Unable to read files in this folder."
                     )
                 }
             }
