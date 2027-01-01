@@ -1,0 +1,143 @@
+package com.argos.files.data
+
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+class ArchiveRepository(private val rootProvider: () -> File) {
+    private val root: File get() = rootProvider().canonicalFile
+
+    fun createZip(sources: List<File>, destinationDirectory: File, archiveName: String): File {
+        require(sources.isNotEmpty()) { "Select at least one item to compress." }
+        val destination = requireDirectory(destinationDirectory)
+        val safeName = validateArchiveName(archiveName)
+        val archive = File(destination, if (safeName.endsWith(".zip", true)) safeName else "$safeName.zip")
+        require(!archive.exists()) { "An archive with this name already exists." }
+
+        val safeSources = sources.map { requireItem(it) }
+        require(safeSources.map { it.name }.distinct().size == safeSources.size) {
+            "Selected items contain duplicate names."
+        }
+        safeSources.forEach { source ->
+            require(!source.isDirectory || !destination.toPath().startsWith(source.toPath())) {
+                "An archive cannot be created inside a selected source folder."
+            }
+        }
+
+        try {
+            ZipOutputStream(BufferedOutputStream(FileOutputStream(archive))).use { zip ->
+                safeSources.forEach { source -> addToZip(zip, source, source.name) }
+            }
+        } catch (error: Exception) {
+            archive.delete()
+            throw error
+        }
+        return archive
+    }
+
+    fun extractToNewFolder(archive: File): File {
+        val source = requireItem(archive)
+        require(source.isFile && source.extension.equals("zip", ignoreCase = true)) {
+            "Select a ZIP archive."
+        }
+        val destination = File(source.parentFile ?: root, source.nameWithoutExtension)
+        require(!destination.exists()) { "The extraction folder already exists." }
+        check(destination.mkdir()) { "Could not create the extraction folder." }
+        return try {
+            extract(source, destination)
+            destination
+        } catch (error: Exception) {
+            destination.deleteRecursively()
+            throw error
+        }
+    }
+
+    private fun extract(archive: File, destination: File) {
+        val destinationRoot = destination.canonicalFile
+        var entryCount = 0
+        var totalBytes = 0L
+        ZipInputStream(BufferedInputStream(FileInputStream(archive))).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                entryCount++
+                require(entryCount <= MAX_ENTRIES) { "The archive contains too many entries." }
+                val output = File(destinationRoot, entry.name).canonicalFile
+                require(output == destinationRoot || output.toPath().startsWith(destinationRoot.toPath())) {
+                    "The archive contains an unsafe file path."
+                }
+                if (entry.isDirectory) {
+                    check(output.isDirectory || output.mkdirs()) { "Could not create an extracted folder." }
+                } else {
+                    val parent = output.parentFile ?: throw IllegalArgumentException("Invalid archive entry.")
+                    check(parent.isDirectory || parent.mkdirs()) { "Could not create an extracted folder." }
+                    require(!output.exists()) { "The archive contains duplicate file names." }
+                    FileOutputStream(output).use { target ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        while (true) {
+                            val count = zip.read(buffer)
+                            if (count < 0) break
+                            totalBytes += count
+                            require(totalBytes <= MAX_UNCOMPRESSED_BYTES) { "The archive is too large to extract." }
+                            target.write(buffer, 0, count)
+                        }
+                    }
+                }
+                zip.closeEntry()
+            }
+        }
+    }
+
+    private fun addToZip(zip: ZipOutputStream, source: File, entryName: String) {
+        if (source.isDirectory) {
+            val directoryName = if (entryName.endsWith("/")) entryName else "$entryName/"
+            zip.putNextEntry(ZipEntry(directoryName).apply { time = source.lastModified() })
+            zip.closeEntry()
+            val children = source.listFiles() ?: throw IllegalStateException("Unable to read ${source.name}.")
+            children.forEach { child ->
+                require(!java.nio.file.Files.isSymbolicLink(child.toPath())) {
+                    "Symbolic links cannot be added to ZIP archives."
+                }
+                addToZip(zip, child, "$directoryName${child.name}")
+            }
+        } else {
+            zip.putNextEntry(ZipEntry(entryName).apply { time = source.lastModified() })
+            FileInputStream(source).use { it.copyTo(zip) }
+            zip.closeEntry()
+        }
+    }
+
+    private fun requireDirectory(directory: File): File {
+        val safe = directory.canonicalFile
+        require(isInsideRoot(safe) && safe.isDirectory) { "The destination folder is not available." }
+        return safe
+    }
+
+    private fun requireItem(file: File): File {
+        require(!java.nio.file.Files.isSymbolicLink(file.toPath())) { "Symbolic links are not supported." }
+        val safe = file.canonicalFile
+        require(safe != root && isInsideRoot(safe) && safe.exists()) { "The selected item is not available." }
+        return safe
+    }
+
+    private fun isInsideRoot(file: File): Boolean =
+        file == root || file.toPath().startsWith(root.toPath())
+
+    private fun validateArchiveName(value: String): String {
+        val name = value.trim()
+        require(name.isNotEmpty() && name != "." && name != "..") { "Enter a valid archive name." }
+        require('/' !in name && '\\' !in name && name.none { it.isISOControl() }) {
+            "The archive name contains unsupported characters."
+        }
+        return name
+    }
+
+    private companion object {
+        const val MAX_ENTRIES = 10_000
+        const val MAX_UNCOMPRESSED_BYTES = 2L * 1024 * 1024 * 1024
+    }
+}
