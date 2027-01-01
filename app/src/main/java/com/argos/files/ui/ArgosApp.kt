@@ -85,6 +85,7 @@ import com.argos.files.data.FileEntry
 import com.argos.files.data.LocalFileRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.DateFormat
@@ -220,11 +221,16 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var transferMode by remember { mutableStateOf("Copy") }
     var operationError by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(currentDirectory, refreshVersion, permissionCheck) {
+    LaunchedEffect(currentDirectory, refreshVersion, permissionCheck, query, showHidden) {
+        if (query.isNotBlank()) delay(300)
         loading = true
         error = null
+        val searchTerm = query.trim()
         val result = withContext(Dispatchers.IO) {
-            runCatching { repository.list(currentDirectory) }
+            runCatching {
+                if (searchTerm.isBlank()) repository.list(currentDirectory)
+                else repository.search(currentDirectory, searchTerm, includeHidden = showHidden)
+            }
         }
         result.onSuccess { entries = it }.onFailure { error = it.message ?: "Unable to read this folder." }
         loading = false
@@ -388,7 +394,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                     singleLine = true,
-                    placeholder = { Text("Search this folder") },
+                    placeholder = { Text("Search this folder and subfolders") },
                     leadingIcon = { Icon(Icons.Default.Search, null) },
                     trailingIcon = {
                         if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Clear search") }
@@ -414,6 +420,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                         FileRow(
                             entry = entry,
                             selected = selected,
+                            showParentPath = query.isNotBlank(),
                             onClick = {
                                 if (selectedPaths.isNotEmpty()) {
                                     selectedPaths = if (selected) selectedPaths - entry.path else selectedPaths + entry.path
@@ -487,6 +494,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
 private fun FileRow(
     entry: FileEntry,
     selected: Boolean,
+    showParentPath: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onRename: () -> Unit,
@@ -517,7 +525,8 @@ private fun FileRow(
         Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
             Text(entry.name, color = Ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                if (entry.isDirectory) "Folder · ${formatDate(entry.modifiedAt)}" else "${formatBytes(entry.sizeBytes)} · ${formatDate(entry.modifiedAt)}",
+                if (showParentPath) entry.file.parent.orEmpty()
+                else if (entry.isDirectory) "Folder · ${formatDate(entry.modifiedAt)}" else "${formatBytes(entry.sizeBytes)} · ${formatDate(entry.modifiedAt)}",
                 color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1
             )
         }
