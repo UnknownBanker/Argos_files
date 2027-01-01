@@ -17,8 +17,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 
@@ -43,9 +44,9 @@ internal fun FileItemsGrid(
     actions: @Composable (DocumentFile) -> Unit
 ) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 152.dp),
+        columns = GridCells.Adaptive(minSize = 156.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -53,18 +54,19 @@ internal fun FileItemsGrid(
             val selected = file.uri.toString() in selectedUris
             Surface(
                 modifier = Modifier.fillMaxWidth().clickable { onOpen(file) },
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = if (selected) MaterialTheme.colorScheme.secondaryContainer
                     else MaterialTheme.colorScheme.surface,
                 border = BorderStroke(
-                    1.dp,
+                    if (selected) 1.5.dp else 1.dp,
                     if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outlineVariant
-                )
+                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                ),
+                tonalElevation = if (selected) 2.dp else 0.dp
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -72,14 +74,16 @@ internal fun FileItemsGrid(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer
+                            shape = RoundedCornerShape(15.dp),
+                            color = if (file.isDirectory) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
                             Icon(
-                                if (file.isDirectory) Icons.Default.Folder else Icons.Default.Storage,
+                                if (file.isDirectory) Icons.Default.Folder else Icons.Default.InsertDriveFile,
                                 contentDescription = null,
-                                modifier = Modifier.padding(10.dp),
-                                tint = MaterialTheme.colorScheme.primary
+                                modifier = Modifier.padding(12.dp),
+                                tint = if (file.isDirectory) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         if (selectionMode) {
@@ -91,18 +95,21 @@ internal fun FileItemsGrid(
                             actions(file)
                         }
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             file.name ?: "Unnamed file",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 2
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            minLines = 2
                         )
                         Text(
                             if (file.isDirectory) "Folder" else file.type ?: "File",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -122,30 +129,31 @@ internal fun FileItemsList(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 2.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(0.dp)
+        contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         items(files, key = { it.uri.toString() }) { file ->
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 2.dp, end = 0.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
-                    modifier = Modifier.weight(1f).clickable { onOpen(file) }.padding(vertical = 13.dp),
+                    modifier = Modifier.weight(1f).clickable { onOpen(file) }
+                        .padding(start = 8.dp, end = 4.dp, top = 11.dp, bottom = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(11.dp),
+                        shape = RoundedCornerShape(13.dp),
                         color = if (file.isDirectory) MaterialTheme.colorScheme.primaryContainer
                             else MaterialTheme.colorScheme.surfaceContainerHigh
                     ) {
                         Icon(
-                            if (file.isDirectory) Icons.Default.Folder else Icons.Default.Storage,
+                            if (file.isDirectory) Icons.Default.Folder else Icons.Default.InsertDriveFile,
                             contentDescription = null,
-                            modifier = Modifier.padding(10.dp),
-                            tint = MaterialTheme.colorScheme.primary
+                            modifier = Modifier.padding(11.dp),
+                            tint = if (file.isDirectory) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -153,13 +161,21 @@ internal fun FileItemsList(
                             file.name ?: "Unnamed file",
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                        val secondary = if (file.isDirectory) {
+                            "Folder"
+                        } else {
+                            listOfNotNull(file.type ?: "File", file.length().takeIf { it >= 0L }?.let(::formatItemSize))
+                                .joinToString(" · ")
+                        }
                         Text(
-                            if (file.isDirectory) "Folder" else file.type ?: "File",
+                            secondary,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -172,7 +188,10 @@ internal fun FileItemsList(
                     actions(file)
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 62.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            )
         }
     }
 }
@@ -212,4 +231,16 @@ internal fun FileItemActionButton(
             onExtract = onExtract
         )
     }
+}
+
+private fun formatItemSize(bytes: Long): String {
+    if (bytes < 1024L) return "$bytes B"
+    val units = listOf("KB", "MB", "GB", "TB")
+    var value = bytes.toDouble()
+    var index = -1
+    do {
+        value /= 1024.0
+        index++
+    } while (value >= 1024.0 && index < units.lastIndex)
+    return String.format(java.util.Locale.ROOT, "%.1f %s", value, units[index])
 }
