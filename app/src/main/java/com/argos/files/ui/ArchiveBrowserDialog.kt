@@ -89,7 +89,9 @@ fun ArchiveBrowserDialog(
                                         style = androidx.compose.material3.MaterialTheme.typography.labelSmall
                                     )
                                 }
-                                TextButton(onClick = { onExtractEntry(entry.name) }) { Text("Extract") }
+                                if (!entry.isDirectory) {
+                                    TextButton(onClick = { onExtractEntry(entry.name) }) { Text("Extract") }
+                                }
                             }
                         }
                     }
