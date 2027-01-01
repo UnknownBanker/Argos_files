@@ -96,6 +96,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.argos.files.data.ArchiveRepository
+import com.argos.files.data.BookmarksRepository
 import com.argos.files.data.FileEntry
 import com.argos.files.data.LocalFileRepository
 import com.argos.files.data.RecentFilesRepository
@@ -231,8 +232,10 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     val operationError = browserState.operationError
     val archiveRepository = remember(root) { ArchiveRepository { root } }
     val recentRepository = remember(context, root) { RecentFilesRepository(context) { root } }
+    val bookmarksRepository = remember(context, root) { BookmarksRepository(context) { root } }
     var currentDirectory by remember(root) { mutableStateOf(root) }
     var recentFiles by remember(recentRepository) { mutableStateOf(recentRepository.list()) }
+    var starredItems by remember(bookmarksRepository) { mutableStateOf(bookmarksRepository.list()) }
     var query by remember { mutableStateOf("") }
     var searchOpen by remember { mutableStateOf(false) }
     var showHidden by remember { mutableStateOf(false) }
@@ -276,6 +279,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
         viewModel.performOperation(block) {
             reload()
             recentFiles = recentRepository.list()
+            starredItems = bookmarksRepository.list()
             onSuccess()
         }
     }
@@ -489,12 +493,49 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
             when {
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
                 error != null -> EmptyState("Unable to open folder", error!!, onRetry = ::reload)
-                visibleEntries.isEmpty() && !(currentDirectory == root && query.isBlank() && recentFiles.isNotEmpty()) -> EmptyState(
+                visibleEntries.isEmpty() && !(currentDirectory == root && query.isBlank() && (recentFiles.isNotEmpty() || starredItems.isNotEmpty())) -> EmptyState(
                     if (query.isEmpty()) "This folder is empty" else "No matching files",
                     if (query.isEmpty()) "Create a folder or copy files here to get started." else "Try a different search.",
                     onRetry = null
                 )
                 else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    if (currentDirectory == root && query.isBlank() && starredItems.isNotEmpty()) {
+                        item(key = "starred-files") {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("Starred", color = Ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 20.dp))
+                                LazyRow(
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    items(starredItems, key = { "star-${it.path}" }) { starred ->
+                                        Surface(
+                                            color = Color(0xFFFFF7E0),
+                                            shape = RoundedCornerShape(14.dp),
+                                            modifier = Modifier.width(160.dp).clickable {
+                                                if (starred.isDirectory) currentDirectory = starred.file
+                                                else {
+                                                    runCatching { recentRepository.record(starred.file) }
+                                                    recentFiles = recentRepository.list()
+                                                    if (isImageFile(starred.extension)) previewImage = starred.file
+                                                    else if (starred.extension == "pdf") previewPdf = starred.file
+                                                    else openFile(context, starred.file)
+                                                }
+                                            }
+                                        ) {
+                                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                Icon(fileIcon(starred.extension), contentDescription = null, tint = Blue)
+                                                Text(starred.name, color = Ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(starred.file.parent.orEmpty(), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (currentDirectory == root && query.isBlank() && recentFiles.isNotEmpty()) {
                         item(key = "recent-files") {
                             Column(
@@ -555,6 +596,11 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                             },
                             onLongClick = {
                                 selectedPaths = if (selected) selectedPaths - entry.path else selectedPaths + entry.path
+                            },
+                            isStarred = bookmarksRepository.contains(entry.file),
+                            onToggleStar = {
+                                bookmarksRepository.toggle(entry.file)
+                                starredItems = bookmarksRepository.list()
                             },
                             onRename = { nameInput = entry.name; renameTarget = entry.file },
                             onDetails = { detailsTarget = entry.file },
@@ -680,6 +726,8 @@ private fun FileRow(
     showParentPath: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    isStarred: Boolean,
+    onToggleStar: () -> Unit,
     onRename: () -> Unit,
     onDetails: () -> Unit,
     onDelete: () -> Unit,
@@ -729,6 +777,7 @@ private fun FileRow(
                     } else {
                         DropdownMenuItem(text = { Text("Compress to ZIP") }, onClick = { menuOpen = false; onCompress() })
                     }
+                    DropdownMenuItem(text = { Text(if (isStarred) "Remove from Starred" else "Add to Starred") }, onClick = { menuOpen = false; onToggleStar() })
                     DropdownMenuItem(text = { Text("Details") }, onClick = { menuOpen = false; onDetails() })
                     DropdownMenuItem(text = { Text("Rename") }, onClick = { menuOpen = false; onRename() })
                     DropdownMenuItem(text = { Text("Delete") }, onClick = { menuOpen = false; onDelete() })
