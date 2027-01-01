@@ -420,8 +420,8 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                         val moving = transferMode == "Move"
                         runOperation(
                             block = {
-                                if (moving) repository.moveAll(filesToTransfer, destination)
-                                else repository.copyAll(filesToTransfer, destination)
+                                if (moving) activeRepository.moveAll(filesToTransfer, destination)
+                                else activeRepository.copyAll(filesToTransfer, destination)
                             },
                             onSuccess = { transferFiles = emptyList() }
                         )
@@ -610,8 +610,8 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                 val name = nameInput
                 createDialog = false
                 runOperation(block = {
-                    if (createAsFile) repository.createFile(currentDirectory, name)
-                    else repository.createFolder(currentDirectory, name)
+                    if (createAsFile) activeRepository.createFile(currentDirectory, name)
+                    else activeRepository.createFolder(currentDirectory, name)
                 })
             }
         )
@@ -626,7 +626,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
             onConfirm = {
                 val name = nameInput
                 renameTarget = null
-                runOperation(block = { repository.rename(target, name) })
+                runOperation(block = { activeRepository.rename(target, name) })
             }
         )
     }
@@ -644,7 +644,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                     val targets = deleteTargets
                     deleteTargets = emptyList()
                     selectedPaths = emptySet()
-                    runOperation(block = { repository.delete(targets) })
+                    runOperation(block = { activeRepository.delete(targets) })
                 }) { Text("Delete", color = Color(0xFFB3261E)) }
             },
             dismissButton = { TextButton(onClick = { deleteTargets = emptyList() }) { Text("Cancel") } }
