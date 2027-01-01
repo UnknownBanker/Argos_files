@@ -3,6 +3,7 @@ package com.argos.files.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -114,6 +116,7 @@ fun ArgosApp() {
 
 @Composable
 private fun BrowseScreen(modifier: Modifier = Modifier) {
+    var searchQuery by remember { mutableStateOf("") }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 26.dp),
@@ -140,13 +143,24 @@ private fun BrowseScreen(modifier: Modifier = Modifier) {
                     Modifier.fillMaxSize().padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Search, contentDescription = null, tint = Muted)
-                    Text(
-                        "Search in files",
-                        color = Muted,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(start = 12.dp)
-                    )
+                    Icon(Icons.Default.Search, contentDescription = "Search files", tint = Muted)
+                    Box(Modifier.weight(1f).padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
+                        if (searchQuery.isEmpty()) {
+                            Text("Search in files", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        BasicTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = Ink),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = "Clear search", tint = Muted)
+                        }
+                    }
                 }
             }
         }
@@ -157,7 +171,7 @@ private fun BrowseScreen(modifier: Modifier = Modifier) {
                     contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(recentItems) { item ->
+                    items(recentItems.filter { it.title.contains(searchQuery, ignoreCase = true) || it.type.contains(searchQuery, ignoreCase = true) }) { item ->
                         RecentPreview(item)
                     }
                 }
