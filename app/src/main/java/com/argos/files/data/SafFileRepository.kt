@@ -1,6 +1,7 @@
 package com.argos.files.data
 
 import android.content.ContentResolver
+import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import com.argos.files.domain.model.FileItem
 import com.argos.files.domain.repository.FileRepository
@@ -9,20 +10,26 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /** SAF-backed repository. All provider calls and stream operations execute on Dispatchers.IO. */
 class SafFileRepository(private val resolver: ContentResolver) : FileRepository {
+    private val documents = ConcurrentHashMap<Uri, DocumentFile>()
+
     override suspend fun list(folder: DocumentFile): List<FileItem> = withContext(Dispatchers.IO) {
         ensureFolderReadable(folder)
-        folder.listFiles().map(DocumentFile::toFileItem)
+        folder.listFiles().map { it.toFileItem() }
+    }
+
+    override suspend fun resolve(uri: Uri): DocumentFile? = withContext(Dispatchers.IO) {
+        documents[uri]?.takeIf { it.exists() }
     }
 
     override suspend fun createFolder(parent: DocumentFile, name: String): FileItem = withContext(Dispatchers.IO) {
         ensureFolderWritable(parent)
         val safeName = validateFileName(name)
         require(parent.listFiles().none { it.name.equals(safeName, true) }) { "या नावाची फाइल किंवा फोल्डर आधीपासून आहे." }
-        val created = parent.createDirectory(safeName) ?: error("फोल्डर तयार करता आला नाही.")
-        created.toFileItem()
+        (parent.createDirectory(safeName) ?: error("फोल्डर तयार करता आला नाही.")).toFileItem()
     }
 
     override suspend fun rename(item: DocumentFile, name: String): FileItem = withContext(Dispatchers.IO) {
@@ -54,6 +61,7 @@ class SafFileRepository(private val resolver: ContentResolver) : FileRepository 
 
     override suspend fun delete(item: DocumentFile) = withContext(Dispatchers.IO) {
         check(item.delete()) { "फाइल हटवता आली नाही. स्टोरेजची परवानगी तपासा." }
+        documents.remove(item.uri)
     }
 
     override suspend fun search(folder: DocumentFile, query: String, recursive: Boolean): List<FileItem> =
@@ -66,9 +74,8 @@ class SafFileRepository(private val resolver: ContentResolver) : FileRepository 
                 currentCoroutineContext().ensureActive()
                 for (child in directory.listFiles()) {
                     currentCoroutineContext().ensureActive()
-                    if (child.name.orEmpty().lowercase(Locale.ROOT).contains(needle)) {
-                        matches += child.toFileItem()
-                    }
+                    val item = child.toFileItem()
+                    if (item.name.lowercase(Locale.ROOT).contains(needle)) matches += item
                     if (recursive && child.isDirectory && child.canRead()) visit(child)
                 }
             }
@@ -87,14 +94,17 @@ class SafFileRepository(private val resolver: ContentResolver) : FileRepository 
         check(folder.canWrite()) { "या फोल्डरमध्ये बदल करण्याची परवानगी नाही." }
     }
 
-    private fun DocumentFile.toFileItem() = FileItem(
-        uri = uri,
-        name = name ?: "नाव नसलेली फाइल",
-        mimeType = type,
-        sizeBytes = if (isDirectory) 0L else length().coerceAtLeast(0L),
-        lastModified = lastModified().coerceAtLeast(0L),
-        isDirectory = isDirectory,
-        canRead = canRead(),
-        canWrite = canWrite()
-    )
+    private fun DocumentFile.toFileItem(): FileItem {
+        documents[uri] = this
+        return FileItem(
+            uri = uri,
+            name = name ?: "नाव नसलेली फाइल",
+            mimeType = type,
+            sizeBytes = if (isDirectory) 0L else length().coerceAtLeast(0L),
+            lastModified = lastModified().coerceAtLeast(0L),
+            isDirectory = isDirectory,
+            canRead = canRead(),
+            canWrite = canWrite()
+        )
+    }
 }
