@@ -824,7 +824,7 @@ fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                         Text("Argos Files private storage", modifier = Modifier.fillMaxWidth())
                     }
                     TextButton(onClick = { showStorageLocationsDialog = false; folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Choose another folder (SAF)", modifier = Modifier.fillMaxWidth())
+                        Text("Choose another folder", modifier = Modifier.fillMaxWidth())
                     }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !StorageAccessManager.hasAllFilesAccess()) {
                         Button(onClick = { requestAllFilesAccess() }, modifier = Modifier.fillMaxWidth()) {
