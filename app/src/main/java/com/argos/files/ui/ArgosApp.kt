@@ -764,11 +764,11 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                             onShare = { shareFiles(context, listOf(entry.file)) },
                             onCompress = {
                                 runOperation(block = {
-                                    archiveRepository.createZip(listOf(entry.file), currentDirectory, entry.file.nameWithoutExtension) { done, total -> viewModel.updateOperationProgress("Creating ZIP", done, total) } { done, total -> viewModel.updateOperationProgress("Creating ZIP", done, total) }
+                                    archiveRepository.createZip(listOf(entry.file), currentDirectory, entry.file.nameWithoutExtension) 
                                 })
                             },
                             onExtract = {
-                                runOperation(block = { archiveRepository.extractToNewFolder(entry.file) { done, total -> viewModel.updateOperationProgress("Extracting ZIP", done, total) } { done, total -> viewModel.updateOperationProgress("Extracting ZIP", done, total) } })
+                                runOperation(block = { archiveRepository.extractToNewFolder(entry.file)  })
                             },
                             onBrowseArchive = { previewArchive = entry.file }
                         )
@@ -799,6 +799,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                         isImageFile(entry.extension) -> previewImage = entry.file
                                         isTextFile(entry.extension) -> textEditorFile = entry.file
                                         entry.extension == "zip" -> previewArchive = entry.file
+                                        isPlayableMediaFile(entry.file) -> mediaPlayerFile = entry.file
                                         else -> openFile(context, entry.file)
                                     }
                                 }
