@@ -3,12 +3,14 @@ package com.argos.files.ui
 import android.Manifest
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.pdf.PdfRenderer
 import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.ParcelFileDescriptor
 import android.os.StatFs
 import android.provider.Settings
 import android.widget.Toast
@@ -40,6 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -247,6 +250,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var transferFiles by remember { mutableStateOf<List<File>>(emptyList()) }
     var transferMode by remember { mutableStateOf("Copy") }
     var previewImage by remember { mutableStateOf<File?>(null) }
+    var previewPdf by remember { mutableStateOf<File?>(null) }
 
     LaunchedEffect(currentDirectory, refreshVersion, permissionCheck, query, showHidden) {
         viewModel.load(currentDirectory, query.trim(), showHidden)
@@ -506,8 +510,11 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                             modifier = Modifier.width(160.dp).clickable {
                                                 runCatching { recentRepository.record(recent.file) }
                                                 recentFiles = recentRepository.list()
-                                                if (isImageFile(recent.extension)) previewImage = recent.file
-                                                else openFile(context, recent.file)
+                                                when {
+                                                    isImageFile(recent.extension) -> previewImage = recent.file
+                                                    recent.extension == "pdf" -> previewPdf = recent.file
+                                                    else -> openFile(context, recent.file)
+                                                }
                                             }
                                         ) {
                                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -536,8 +543,11 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                 } else {
                                     runCatching { recentRepository.record(entry.file) }
                                     recentFiles = recentRepository.list()
-                                    if (isImageFile(entry.extension)) previewImage = entry.file
-                                    else openFile(context, entry.file)
+                                    when {
+                                        isImageFile(entry.extension) -> previewImage = entry.file
+                                        entry.extension == "pdf" -> previewPdf = entry.file
+                                        else -> openFile(context, entry.file)
+                                    }
                                 }
                             },
                             onLongClick = {
@@ -577,6 +587,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                 selectedPaths = emptySet()
                                 transferFiles = emptyList()
                                 previewImage = null
+                                previewPdf = null
                                 storageDialogOpen = false
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -631,6 +642,9 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     }
     previewImage?.let { imageFile ->
         ImagePreviewDialog(file = imageFile, onDismiss = { previewImage = null })
+    }
+    previewPdf?.let { pdfFile ->
+        PdfPreviewDialog(file = pdfFile, onDismiss = { previewPdf = null })
     }
 
     if (deleteTargets.isNotEmpty()) {
@@ -871,5 +885,97 @@ private fun shareFiles(context: android.content.Context, files: List<File>) {
         context.startActivity(Intent.createChooser(intent, "Share files"))
     }.onFailure {
         Toast.makeText(context, "Unable to share the selected files", Toast.LENGTH_SHORT).show()
+    }
+}
+
+
+private data class PdfPreviewResult(
+    val bitmap: Bitmap?,
+    val pageCount: Int,
+    val error: String? = null
+)
+
+@Composable
+private fun PdfPreviewDialog(file: File, onDismiss: () -> Unit) {
+    var pageIndex by remember(file) { mutableStateOf(0) }
+    val result by produceState<PdfPreviewResult?>(initialValue = null, file, pageIndex) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { renderPdfPage(file, pageIndex) }.fold(
+                onSuccess = { PdfPreviewResult(it.first, it.second) },
+                onFailure = { PdfPreviewResult(null, 0, it.message ?: "Unable to read this PDF.") }
+            )
+        }
+    }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            color = Color(0xFF171717),
+            contentColor = Color.White,
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(file.name, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close PDF") }
+                }
+                when {
+                    result == null -> Box(Modifier.fillMaxWidth().height(360.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.CircularProgressIndicator(color = Color.White)
+                    }
+                    result!!.bitmap == null -> Box(Modifier.fillMaxWidth().height(360.dp), contentAlignment = Alignment.Center) {
+                        Text(result!!.error ?: "Unable to preview this PDF", color = Color.White)
+                    }
+                    else -> {
+                        Image(
+                            bitmap = result!!.bitmap!!.asImageBitmap(),
+                            contentDescription = "PDF page ${pageIndex + 1}",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 600.dp)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            IconButton(onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) }, enabled = pageIndex > 0) {
+                                Icon(Icons.Default.ArrowBack, contentDescription = "Previous page")
+                            }
+                            Text("Page ${pageIndex + 1} of ${result!!.pageCount}", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                            IconButton(
+                                onClick = { pageIndex = (pageIndex + 1).coerceAtMost(result!!.pageCount - 1) },
+                                enabled = pageIndex < result!!.pageCount - 1
+                            ) {
+                                Icon(Icons.Default.ArrowForward, contentDescription = "Next page")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun renderPdfPage(file: File, pageIndex: Int): Pair<Bitmap, Int> {
+    val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+    val renderer = PdfRenderer(descriptor)
+    try {
+        require(renderer.pageCount > 0) { "This PDF has no pages." }
+        val index = pageIndex.coerceIn(0, renderer.pageCount - 1)
+        val page = renderer.openPage(index)
+        try {
+            val scale = minOf(2048f / page.width, 2048f / page.height, 1f)
+            val bitmap = Bitmap.createBitmap(
+                (page.width * scale).toInt().coerceAtLeast(1),
+                (page.height * scale).toInt().coerceAtLeast(1),
+                Bitmap.Config.ARGB_8888
+            )
+            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            return bitmap to renderer.pageCount
+        } finally {
+            page.close()
+        }
+    } finally {
+        renderer.close()
+        descriptor.close()
     }
 }
