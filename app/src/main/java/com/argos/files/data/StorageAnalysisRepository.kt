@@ -30,7 +30,12 @@ data class StorageAnalysis(
     val usedBytes: Long get() = (totalBytes - freeBytes).coerceAtLeast(0L)
 }
 
-class StorageAnalysisRepository {
+class StorageAnalysisRepository(
+    private val storageStats: (File) -> Pair<Long, Long> = { root ->
+        val stats = StatFs(root.absolutePath)
+        stats.totalBytes to stats.availableBytes
+    }
+) {
     fun analyze(roots: List<File>, largestLimit: Int = 10): StorageAnalysis {
         require(largestLimit > 0) { "The largest-file limit must be positive." }
         val uniqueRoots = roots.mapNotNull { runCatching { it.canonicalFile }.getOrNull() }
@@ -38,8 +43,8 @@ class StorageAnalysisRepository {
             .filter { it.isDirectory }
         val usage = uniqueRoots.mapNotNull { root ->
             runCatching {
-                val stats = StatFs(root.absolutePath)
-                StorageRootUsage(root, stats.totalBytes, stats.availableBytes)
+                val (total, free) = storageStats(root)
+                StorageRootUsage(root, total, free)
             }.getOrNull()
         }
         val totals = linkedMapOf<String, Pair<Long, Int>>()
@@ -52,7 +57,8 @@ class StorageAnalysisRepository {
             pending.add(root)
             while (pending.isNotEmpty()) {
                 val directory = pending.removeLast()
-                val canonical = runCatching { directory.canonicalFile }.getOrElse { errors++; continue }
+                val canonical = runCatching { directory.canonicalFile }.getOrNull()
+                if (canonical == null) { errors++; continue }
                 if (!visited.add(canonical.path) || Files.isSymbolicLink(directory.toPath())) continue
                 val children = runCatching { directory.listFiles()?.toList() }.getOrElse { errors++; null } ?: continue
                 children.forEach { child ->
