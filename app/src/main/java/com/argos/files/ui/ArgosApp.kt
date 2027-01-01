@@ -405,9 +405,8 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                         val moving = transferMode == "Move"
                         runOperation(
                             block = {
-                                filesToTransfer.forEach { file ->
-                                    if (moving) repository.move(file, destination) else repository.copy(file, destination)
-                                }
+                                if (moving) repository.moveAll(filesToTransfer, destination)
+                                else repository.copyAll(filesToTransfer, destination)
                             },
                             onSuccess = { transferFiles = emptyList() }
                         )
