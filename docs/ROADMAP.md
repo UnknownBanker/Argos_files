@@ -20,6 +20,7 @@
 - [x] Add in-browser folder creation with name validation, collision checks and IO-thread execution.
 - [x] Add a Settings dialog with persistent light/dark appearance preference and storage shortcuts.
 - [x] Add a coordinated dark Material 3 color scheme.
+- [x] Match edge-to-edge system bar icon contrast to the selected light/dark theme.
 - [x] Standardize user-facing application strings to English across the active and reusable screens.
 
 ## Core file management
