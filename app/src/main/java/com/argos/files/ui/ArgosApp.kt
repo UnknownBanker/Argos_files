@@ -901,13 +901,16 @@ fun ArgosApp() {
                             val result = withContext(Dispatchers.IO) {
                                 runCatching {
                                     val name = com.argos.files.data.validateFileName(requestedName)
-                                    require(parent?.isDirectory == true && parent.canWrite()) {
+                                    val writableParent = requireNotNull(parent) {
+                                        "No destination folder is open."
+                                    }
+                                    require(writableParent.isDirectory && writableParent.canWrite()) {
                                         "This folder is not writable."
                                     }
-                                    require(parent.listFiles().none { it.name.equals(name, ignoreCase = true) }) {
+                                    require(writableParent.listFiles().none { it.name.equals(name, ignoreCase = true) }) {
                                         "An item with this name already exists."
                                     }
-                                    parent.createDirectory(name) ?: error("Unable to create folder.")
+                                    writableParent.createDirectory(name) ?: error("Unable to create folder.")
                                 }
                             }
                             isWorking = false
