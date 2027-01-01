@@ -260,7 +260,7 @@ private fun BrowseScreen(
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionHeading("Recents", "See all")
+                SectionHeading("Recents", "See all") { onDestinationChange("Recent files") }
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -342,10 +342,10 @@ private fun RecentPreview(item: RecentItem) {
 }
 
 @Composable
-private fun SectionHeading(title: String, action: String) {
+private fun SectionHeading(title: String, action: String, onActionClick: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = Ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        if (action.isNotBlank()) Text(action, color = Blue, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+        if (action.isNotBlank()) Text(action, color = Blue, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, modifier = Modifier.clickable(onClick = onActionClick).padding(4.dp))
     }
 }
 
