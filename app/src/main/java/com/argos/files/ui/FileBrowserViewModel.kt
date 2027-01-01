@@ -1,0 +1,85 @@
+package com.argos.files.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.argos.files.data.FileEntry
+import com.argos.files.data.LocalFileRepository
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class FileBrowserUiState(
+    val entries: List<FileEntry> = emptyList(),
+    val isLoading: Boolean = true,
+    val isOperating: Boolean = false,
+    val error: String? = null,
+    val operationError: String? = null
+)
+
+class FileBrowserViewModel(
+    private val repository: LocalFileRepository
+) : ViewModel() {
+    private val mutableState = MutableStateFlow(FileBrowserUiState())
+    val state: StateFlow<FileBrowserUiState> = mutableState.asStateFlow()
+    private var loadJob: Job? = null
+
+    fun load(directory: File, query: String, showHidden: Boolean) {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            if (query.isNotBlank()) delay(300)
+            mutableState.update { it.copy(isLoading = true, error = null) }
+            try {
+                val results = withContext(Dispatchers.IO) {
+                    if (query.isBlank()) repository.list(directory)
+                    else repository.search(directory, query, includeHidden = showHidden)
+                }
+                mutableState.update { it.copy(entries = results, isLoading = false, error = null) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                mutableState.update {
+                    it.copy(entries = emptyList(), isLoading = false, error = failure.message ?: "Unable to read this folder.")
+                }
+            }
+        }
+    }
+
+    fun performOperation(block: suspend () -> Unit, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            mutableState.update { it.copy(isOperating = true, operationError = null) }
+            try {
+                withContext(Dispatchers.IO) { block() }
+                mutableState.update { it.copy(isOperating = false, operationError = null) }
+                onSuccess()
+            } catch (cancelled: CancellationException) {
+                mutableState.update { it.copy(isOperating = false) }
+                throw cancelled
+            } catch (failure: Exception) {
+                mutableState.update {
+                    it.copy(isOperating = false, operationError = failure.message ?: "The operation failed.")
+                }
+            }
+        }
+    }
+}
+
+class FileBrowserViewModelFactory(
+    private val repository: LocalFileRepository
+) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        require(modelClass.isAssignableFrom(FileBrowserViewModel::class.java)) {
+            "Unsupported ViewModel type: ${modelClass.name}"
+        }
+        return FileBrowserViewModel(repository) as T
+    }
+}
