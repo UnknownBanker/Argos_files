@@ -1,6 +1,8 @@
 package com.argos.files.ui
 
 import android.Manifest
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -11,6 +13,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,6 +56,7 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.Divider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -68,6 +73,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.rememberScrollState
@@ -76,6 +82,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -220,6 +228,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var transferFiles by remember { mutableStateOf<List<File>>(emptyList()) }
     var transferMode by remember { mutableStateOf("Copy") }
     var operationError by remember { mutableStateOf<String?>(null) }
+    var previewImage by remember { mutableStateOf<File?>(null) }
 
     LaunchedEffect(currentDirectory, refreshVersion, permissionCheck, query, showHidden) {
         if (query.isNotBlank()) delay(300)
@@ -427,6 +436,8 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                 } else if (entry.isDirectory) {
                                     currentDirectory = entry.file
                                     query = ""
+                                } else if (isImageFile(entry.extension)) {
+                                    previewImage = entry.file
                                 } else {
                                     openFile(context, entry.file)
                                 }
@@ -471,6 +482,10 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
             }
         )
     }
+    previewImage?.let { imageFile ->
+        ImagePreviewDialog(file = imageFile, onDismiss = { previewImage = null })
+    }
+
     if (deleteTargets.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = { deleteTargets = emptyList() },
@@ -613,3 +628,57 @@ private fun formatBytes(bytes: Long): String {
 
 private fun formatDate(timestamp: Long): String =
     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(timestamp))
+
+
+@Composable
+private fun ImagePreviewDialog(file: File, onDismiss: () -> Unit) {
+    val bitmap by produceState<Bitmap?>(initialValue = null, file) {
+        value = withContext(Dispatchers.IO) { decodePreviewBitmap(file) }
+    }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            color = Color(0xFF171717),
+            contentColor = Color.White,
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(file.name, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Close image")
+                    }
+                }
+                if (bitmap == null) {
+                    Box(Modifier.fillMaxWidth().height(360.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.CircularProgressIndicator(color = Color.White)
+                    }
+                } else {
+                    Image(
+                        bitmap = bitmap!!.asImageBitmap(),
+                        contentDescription = file.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 600.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun isImageFile(extension: String): Boolean =
+    extension in setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "bmp")
+
+private fun decodePreviewBitmap(file: File): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sampleSize = 1
+    while (bounds.outWidth / sampleSize > 2048 || bounds.outHeight / sampleSize > 2048) {
+        sampleSize *= 2
+    }
+    return BitmapFactory.decodeFile(
+        file.absolutePath,
+        BitmapFactory.Options().apply { inSampleSize = sampleSize }
+    )
+}
