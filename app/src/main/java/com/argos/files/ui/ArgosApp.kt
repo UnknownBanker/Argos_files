@@ -1,5 +1,7 @@
 package com.argos.files.ui
 
+import android.os.Environment
+import android.os.StatFs
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -448,8 +450,28 @@ private fun StorageTile(
     }
 }
 
+private fun formatStorage(bytes: Long): String {
+    val units = arrayOf("B", "KB", "MB", "GB", "TB")
+    var value = bytes.toDouble()
+    var unit = 0
+    while (value >= 1024.0 && unit < units.lastIndex) {
+        value /= 1024.0
+        unit++
+    }
+    return if (unit == 0) "${value.toLong()} ${units[unit]}" else String.format(java.util.Locale.getDefault(), "%.1f %s", value, units[unit])
+}
+
 @Composable
 private fun CleanScreen(modifier: Modifier = Modifier) {
+    val storage = remember {
+        runCatching {
+            val stats = StatFs(Environment.getExternalStorageDirectory().absolutePath)
+            stats.totalBytes to stats.availableBytes
+        }.getOrNull()
+    }
+    val usedFraction = storage?.let { (total, free) ->
+        if (total > 0L) ((total - free).toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+    } ?: 0f
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp),
@@ -466,8 +488,19 @@ private fun CleanScreen(modifier: Modifier = Modifier) {
                         Icon(Icons.Default.Storage, contentDescription = null, tint = Blue, modifier = Modifier.size(26.dp))
                         Text("Internal storage", color = Ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
                     }
-                    Text("Storage details will appear here", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color(0xFFDADCE0)))
+                    Text(
+                        storage?.let { "${formatStorage(it.second)} free of ${formatStorage(it.first)}" }
+                            ?: "Storage information unavailable",
+                        color = Muted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Box(
+                        Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color(0xFFDADCE0))
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth(usedFraction).height(8.dp).clip(CircleShape).background(Blue)
+                        )
+                    }
                 }
             }
         }
