@@ -24,6 +24,14 @@ The project is a single Android application module:
 8. Avoid following symbolic links during recursive traversal.
 9. Run file enumeration and I/O off the main thread.
 
+## Media access
+- Use MediaStore for shared images, videos and audio; represent these items with content URIs rather than pretending they are filesystem paths.
+- Request only the matching granular media permission on Android 13+, and support Android 14 selected visual-media access.
+- Keep media queries read-only and separate from arbitrary file operations.
+- Keep full directory browsing, rename, copy, move and delete in the direct-filesystem path guarded by All files access.
+- Do not use the Storage Access Framework as a fallback.
+- The MediaStore data model and query repository are implemented; runtime permission UI and content-URI preview/player integration remain pending.
+
 ## UI structure
 - Browse: storage summary, recent files, categories, directory listing, search, selection and file actions.
 - Clean: storage/category analysis and largest-file review.
