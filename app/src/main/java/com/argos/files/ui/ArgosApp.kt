@@ -271,6 +271,9 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
         viewModel.load(currentDirectory, query.trim(), showHidden, activeCategory)
         selectedPaths = emptySet()
     }
+    LaunchedEffect(selectedTab, root) {
+        if (selectedTab == MainTab.CLEAN) viewModel.loadLargestFiles(root)
+    }
 
     val starredPaths = remember(starredItems) { starredItems.map { it.path }.toSet() }
 
@@ -726,8 +729,10 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
             Box(Modifier.fillMaxSize().padding(padding)) {
                 if (selectedTab == MainTab.CLEAN) {
                     CleanDashboard(
-                        repository = activeRepository,
                         root = root,
+                        largeFiles = browserState.largeFiles,
+                        isLoading = browserState.isScanningLargeFiles,
+                        error = browserState.largeFilesError,
                         onBrowse = { selectedTab = MainTab.BROWSE },
                         onOpenFolder = { folder ->
                             currentDirectory = folder
