@@ -303,19 +303,19 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
             NavigationBar(containerColor = Color.White) {
                 NavigationBarItem(
                     selected = selectedTab == MainTab.CLEAN,
-                    onClick = { selectedTab = MainTab.CLEAN },
+                    onClick = { selectedPaths = emptySet(); selectedTab = MainTab.CLEAN },
                     icon = { Icon(Icons.Default.CleaningServices, contentDescription = null) },
                     label = { Text("Clean") }
                 )
                 NavigationBarItem(
                     selected = selectedTab == MainTab.BROWSE,
-                    onClick = { selectedTab = MainTab.BROWSE },
+                    onClick = { selectedPaths = emptySet(); selectedTab = MainTab.BROWSE },
                     icon = { Icon(Icons.Default.Folder, contentDescription = null) },
                     label = { Text("Browse") }
                 )
                 NavigationBarItem(
                     selected = selectedTab == MainTab.SHARE,
-                    onClick = { selectedTab = MainTab.SHARE },
+                    onClick = { selectedPaths = emptySet(); selectedTab = MainTab.SHARE },
                     icon = { Icon(Icons.Default.Share, contentDescription = null) },
                     label = { Text("Share") }
                 )
