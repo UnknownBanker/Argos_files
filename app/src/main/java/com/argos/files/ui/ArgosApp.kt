@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -247,6 +248,8 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     }
     var currentDirectory by remember(root) { mutableStateOf(root) }
     var recentFiles by remember(recentRepository) { mutableStateOf(recentRepository.list()) }
+    var historyRecords by remember(recentRepository) { mutableStateOf(recentRepository.history()) }
+    var historyDialogOpen by remember { mutableStateOf(false) }
     var starredItems by remember(bookmarksRepository) { mutableStateOf(bookmarksRepository.list()) }
     var query by remember { mutableStateOf("") }
     var activeCategory by remember { mutableStateOf<FileCategory?>(null) }
@@ -311,6 +314,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
         viewModel.performOperation(block) {
             reload()
             recentFiles = recentRepository.list()
+            historyRecords = recentRepository.history()
             starredItems = bookmarksRepository.list()
             onSuccess()
         }
@@ -450,6 +454,11 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                                 leadingIcon = { Icon(Icons.Default.Storage, null) }
                             )
                         }
+                        DropdownMenuItem(
+                            text = { Text("History") },
+                            onClick = { historyDialogOpen = true; menuOpen = false },
+                            leadingIcon = { Icon(Icons.Default.History, null) }
+                        )
                         DropdownMenuItem(text = { Text("Refresh") }, onClick = { storageLocations = StorageLocationRepository(context).listLocations(); reload(); menuOpen = false }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
                     }
                 }
@@ -913,6 +922,31 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                         recentFiles = recentRepository.list()
                     }
                 )
+            }
+        )
+    }
+    if (historyDialogOpen) {
+        HistoryDialog(
+            entries = historyRecords,
+            onDismiss = { historyDialogOpen = false },
+            onOpen = { item ->
+                historyDialogOpen = false
+                val file = item.file.file
+                runCatching { recentRepository.record(file) }
+                recentFiles = recentRepository.list()
+                historyRecords = recentRepository.history()
+                when {
+                    isImageFile(file.extension) -> previewImage = file
+                    isTextFile(file.extension) -> textEditorFile = file
+                    file.extension.equals("zip", ignoreCase = true) -> previewArchive = file
+                    isPlayableMediaFile(file) -> mediaPlayerFile = file
+                    else -> openFile(context, file)
+                }
+            },
+            onClear = {
+                recentRepository.clear()
+                recentFiles = recentRepository.list()
+                historyRecords = recentRepository.history()
             }
         )
     }
