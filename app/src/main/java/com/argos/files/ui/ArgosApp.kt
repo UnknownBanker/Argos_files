@@ -15,7 +15,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -269,7 +268,7 @@ fun ArgosApp(
                     value = newFolderName,
                     onValueChange = { newFolderName = it },
                     singleLine = true,
-                    label = { Text("Folderचे नाव") }
+                    label = { Text("Folder name") }
                 )
             },
             confirmButton = {
@@ -278,7 +277,7 @@ fun ArgosApp(
                     if (name.isNotEmpty() && !name.contains('/') && !name.contains('\\')) {
                         val created = File(currentFolder, name).mkdir()
                         if (created) refresh()
-                        else errorMessage = "Folder तयार करता आला नाही."
+                        else errorMessage = "Unable to create folder."
                     }
                     newFolderDialog = false
                 }) { Text("Create") }
