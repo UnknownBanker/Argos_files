@@ -25,7 +25,7 @@ A modern Android file manager built independently with Kotlin, Jetpack Compose a
 - Sort by name, modified date, size or type, in ascending or descending order.
 - Persistent folder bookmarks and recent-folder shortcuts.
 - Open files through Android's document/content URI flow with read-grant handling.
-- In-app image, text and JSON previews; other supported formats open through compatible Android apps.
+- In-app image, text, JSON and first-page PDF previews; other supported formats open through compatible Android apps.
 - SAF and direct-file copy, move, rename and delete operations, including recursive folder copying, cancellation cleanup, byte-level progress and safe conflict handling.
 - Multi-select with select-all, confirmed batch deletion, multi-file sharing, batch copy/move and ZIP creation.
 - Create ZIP archives, browse ZIP entry names and uncompressed sizes in-app, extract selected entries (including whole selected folders), and extract-and-open an individual file; extraction uses collision-safe names and ZIP Slip path validation.
