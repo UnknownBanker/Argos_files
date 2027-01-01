@@ -134,7 +134,7 @@ class LocalFileRepositoryTest {
         val externalRoot = Files.createTempDirectory("argos-external-test").toFile()
         try {
             val source = File(externalRoot, "external.txt").apply { writeText("external data") }
-            val crossStorageRepository = LocalFileRepository({ root }) { listOf(root, externalRoot) }
+            val crossStorageRepository = LocalFileRepository({ root }, listOf(root, externalRoot))
             val copyDestination = repository.createFolder(root, "external-copy")
             val copied = crossStorageRepository.copyAll(listOf(source), copyDestination)
             assertEquals("external data", copied.single().readText())
