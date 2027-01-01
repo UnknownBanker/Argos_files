@@ -178,6 +178,7 @@ class LocalFileRepository(
                 created.add(target)
                 completedBytes = copyRecursively(source, target, completedBytes, totalBytes, onProgress)
             }
+            onProgress(totalBytes, totalBytes)
         } catch (failure: Exception) {
             created.asReversed().forEach { target -> runCatching { deleteRecursively(target) } }
             throw failure
@@ -218,6 +219,7 @@ class LocalFileRepository(
                 if (completedBytes == progressBeforeItem) completedBytes = (completedBytes + treeSizeBytes(target)).coerceAtMost(totalBytes)
                 onProgress(completedBytes.coerceAtMost(totalBytes), totalBytes)
             }
+            onProgress(totalBytes, totalBytes)
         } catch (failure: Exception) {
             completed.asReversed().forEach { (original, moved) ->
                 val originalParent = original.parentFile
