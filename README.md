@@ -47,14 +47,14 @@ The project uses the stable toolchain pinned in the version catalog:
 - AndroidX Lifecycle 2.11.1
 - Coil 3.7.0
 - JDK 25 (CI runtime)
-- Android compile SDK 37.1; target SDK 36; minimum SDK 26
+- Android compile SDK 37.2; target SDK 37; minimum SDK 26
 - Android SDK Build Tools 36.0.0
 
 The versions are centralized in gradle/libs.versions.toml. Keep plugin, Gradle, Kotlin, Compose compiler and Android SDK compatibility verified when upgrading.
 
 ## Build locally
 
-Install JDK 25 and Android SDK Platform 37.1 with Build Tools 36.0.0. The committed Gradle Wrapper downloads the pinned Gradle 9.9.4 distribution and verifies its SHA-256 checksum.
+Install JDK 25 and Android SDK Platform 37.2 with Build Tools 36.0.0. The committed Gradle Wrapper downloads the pinned Gradle 9.9.4 distribution and verifies its SHA-256 checksum.
 
     ./gradlew :app:assembleDebug
     ./gradlew :app:lintDebug :app:testDebugUnitTest
