@@ -76,7 +76,6 @@ import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.argos.files.data.SafFileOperations
 import com.argos.files.data.StorageAccessManager
@@ -1112,7 +1111,7 @@ fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                     Column {
                         Text("Argos Files", fontWeight = FontWeight.SemiBold)
                         Text(
-                            currentFolder?.name ?: "Your files, under your control",
+                            "File manager",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
