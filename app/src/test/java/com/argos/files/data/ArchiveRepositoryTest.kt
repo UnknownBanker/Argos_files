@@ -1,0 +1,55 @@
+package com.argos.files.data
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class ArchiveRepositoryTest {
+    private lateinit var root: File
+    private lateinit var repository: ArchiveRepository
+
+    @Before
+    fun setUp() {
+        root = Files.createTempDirectory("argos-archive-test").toFile()
+        repository = ArchiveRepository { root }
+    }
+
+    @After
+    fun tearDown() {
+        root.deleteRecursively()
+    }
+
+    @Test
+    fun createsAndExtractsArchive() {
+        val source = File(root, "payload/nested").apply { mkdirs() }
+        File(source, "hello.txt").writeText("Argos Files")
+        val archive = repository.createZip(listOf(source.parentFile!!), root, "backup")
+        val extracted = repository.extractToNewFolder(archive)
+
+        assertTrue(archive.isFile)
+        assertEquals("Argos Files", File(extracted, "payload/nested/hello.txt").readText())
+    }
+
+    @Test
+    fun rejectsZipSlipEntriesAndCleansPartialOutput() {
+        val archive = File(root, "unsafe.zip")
+        ZipOutputStream(archive.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("../outside.txt"))
+            zip.write("unsafe".toByteArray())
+            zip.closeEntry()
+        }
+
+        val result = runCatching { repository.extractToNewFolder(archive) }
+
+        assertTrue(result.isFailure)
+        assertFalse(File(root.parentFile, "outside.txt").exists())
+        assertFalse(File(root, "unsafe").exists())
+    }
+}
