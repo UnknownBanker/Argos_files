@@ -1,5 +1,8 @@
 package com.argos.files.ui
 
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,42 +25,69 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import kotlin.math.min
 
 @Composable
 internal fun FilePreviewDialog(file: DocumentFile, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val mime = (file.type ?: "").lowercase(java.util.Locale.ROOT)
+    val name = file.name.orEmpty()
     val isImage = mime.startsWith("image/")
+    val isPdf = mime == "application/pdf" || name.endsWith(".pdf", ignoreCase = true)
     var text by remember(file.uri) { mutableStateOf<String?>(null) }
+    var pdfBitmap by remember(file.uri) { mutableStateOf<Bitmap?>(null) }
     var loading by remember(file.uri) { mutableStateOf(!isImage) }
     var errorText by remember(file.uri) { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(file.uri, isImage) {
+    LaunchedEffect(file.uri, isImage, isPdf) {
         if (!isImage) {
             loading = true
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    context.contentResolver.openInputStream(file.uri)?.use { input ->
-                        val output = java.io.ByteArrayOutputStream()
-                        val buffer = ByteArray(8 * 1024)
-                        var remaining = 256 * 1024
-                        while (remaining > 0) {
-                            val count = input.read(buffer, 0, minOf(buffer.size, remaining))
-                            if (count <= 0) break
-                            output.write(buffer, 0, count)
-                            remaining -= count
-                        }
-                        output.toByteArray().toString(Charsets.UTF_8)
-                    } ?: throw java.io.IOException("Unable to read this file.")
+                    if (isPdf) {
+                        context.contentResolver.openFileDescriptor(file.uri, "r")?.use { descriptor ->
+                            PdfRenderer(descriptor).use { renderer ->
+                                if (renderer.pageCount == 0) throw IOException("This PDF has no pages.")
+                                renderer.openPage(0).use { page ->
+                                    val scale = min(1600f / page.width, 1600f / page.height).coerceAtMost(1f)
+                                    val width = (page.width * scale).toInt().coerceAtLeast(1)
+                                    val height = (page.height * scale).toInt().coerceAtLeast(1)
+                                    Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+                                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                    }
+                                }
+                            }
+                        } ?: throw IOException("Unable to open this PDF.")
+                    } else {
+                        context.contentResolver.openInputStream(file.uri)?.use { input ->
+                            val output = java.io.ByteArrayOutputStream()
+                            val buffer = ByteArray(8 * 1024)
+                            var remaining = 256 * 1024
+                            while (remaining > 0) {
+                                val count = input.read(buffer, 0, minOf(buffer.size, remaining))
+                                if (count <= 0) break
+                                output.write(buffer, 0, count)
+                                remaining -= count
+                            }
+                            output.toByteArray().toString(Charsets.UTF_8)
+                        } ?: throw IOException("Unable to read this file.")
+                    }
                 }
             }
-            result.onSuccess { text = it }.onFailure { errorText = it.message ?: "Unable to preview this file." }
+            result.onSuccess {
+                if (isPdf) pdfBitmap = it as Bitmap else text = it as String
+            }.onFailure {
+                errorText = it.message ?: "Unable to preview this file."
+            }
             loading = false
         }
     }
@@ -70,12 +100,32 @@ internal fun FilePreviewDialog(file: DocumentFile, onDismiss: () -> Unit) {
                 isImage -> AsyncImage(
                     model = file.uri,
                     contentDescription = file.name,
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                    contentScale = ContentScale.Fit
                 )
                 loading -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
                 errorText != null -> Text(errorText!!, color = MaterialTheme.colorScheme.error)
+                isPdf -> Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    pdfBitmap?.let {
+                        Image(
+                            bitmap = it.asImageBitmap(),
+                            contentDescription = "First page of ${file.name}",
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                    Text(
+                        "PDF preview · First page",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 else -> Column(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -87,7 +137,11 @@ internal fun FilePreviewDialog(file: DocumentFile, onDismiss: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    Text("Text preview is limited to 256 KB.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "Text preview is limited to 256 KB.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         },
