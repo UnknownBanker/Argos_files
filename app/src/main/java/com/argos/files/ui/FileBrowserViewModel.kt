@@ -42,6 +42,10 @@ class FileBrowserViewModel(
                 val results = withContext(Dispatchers.IO) {
                     when {
                         query.isNotBlank() -> repository.search(directory, query, includeHidden = showHidden)
+                        category == FileCategory.DOWNLOADS -> {
+                            val downloads = File(directory, "Download")
+                            if (downloads.isDirectory) repository.list(downloads) else emptyList()
+                        }
                         category != null -> repository.searchByExtensions(directory, category.extensions, includeHidden = showHidden)
                         else -> repository.list(directory)
                     }
