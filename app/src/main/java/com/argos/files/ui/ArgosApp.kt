@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -130,6 +131,8 @@ fun ArgosApp() {
     var selectionMode by remember { mutableStateOf(false) }
     var showBatchDeleteDialog by remember { mutableStateOf(false) }
     var showArchiveDialog by remember { mutableStateOf(false) }
+    var showCreateFolderDialog by remember { mutableStateOf(false) }
+    var newFolderName by remember { mutableStateOf("") }
     var archiveSources by remember { mutableStateOf<List<DocumentFile>>(emptyList()) }
     var archiveName by remember { mutableStateOf("Archive") }
     var searchQuery by remember { mutableStateOf("") }
@@ -277,7 +280,7 @@ fun ArgosApp() {
     }
 
     fun shareSelectedFiles() {
-        val selected = children.filter { it.uri.toString() in selectedUris }
+        val selected = visibleChildren.filter { it.uri.toString() in selectedUris }
         val files = selected.filterNot { it.isDirectory }
         if (files.isEmpty()) {
             scope.launch { snackbarHostState.showSnackbar("Select at least one file to share.") }
@@ -867,6 +870,60 @@ fun ArgosApp() {
         )
     }
 
+    if (showCreateFolderDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!isWorking) showCreateFolderDialog = false },
+            title = { Text("Create folder") },
+            text = {
+                OutlinedTextField(
+                    value = newFolderName,
+                    onValueChange = { newFolderName = it },
+                    singleLine = true,
+                    label = { Text("Folder name") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newFolderName.isNotBlank() && currentFolder != null && !isWorking,
+                    onClick = {
+                        val parent = currentFolder
+                        val requestedName = newFolderName
+                        scope.launch {
+                            isWorking = true
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    val name = com.argos.files.data.validateFileName(requestedName)
+                                    require(parent?.isDirectory == true && parent.canWrite()) {
+                                        "This folder is not writable."
+                                    }
+                                    require(parent.listFiles().none { it.name.equals(name, ignoreCase = true) }) {
+                                        "An item with this name already exists."
+                                    }
+                                    parent.createDirectory(name) ?: error("Unable to create folder.")
+                                }
+                            }
+                            isWorking = false
+                            result.onSuccess {
+                                showCreateFolderDialog = false
+                                newFolderName = ""
+                                refreshFolder()
+                                snackbarHostState.showSnackbar("Folder created.")
+                            }.onFailure {
+                                snackbarHostState.showSnackbar(it.message ?: "Unable to create folder.")
+                            }
+                        }
+                    }
+                ) { Text("Create") }
+            },
+            dismissButton = {
+                TextButton(enabled = !isWorking, onClick = { showCreateFolderDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
     if (showArchiveDialog) {
         AlertDialog(
             onDismissRequest = { if (!isWorking) showArchiveDialog = false },
@@ -1047,6 +1104,14 @@ fun ArgosApp() {
                         }
                         IconButton(onClick = { showBatchDeleteDialog = true }, enabled = !isWorking) {
                             Icon(Icons.Default.Delete, contentDescription = "Delete selected items")
+                        }
+                    }
+                    if (currentFolder != null && !selectionMode) {
+                        IconButton(onClick = {
+                            newFolderName = ""
+                            showCreateFolderDialog = true
+                        }, enabled = !isWorking) {
+                            Icon(Icons.Default.CreateNewFolder, contentDescription = "Create folder")
                         }
                     }
                     if (currentFolder != null) {
