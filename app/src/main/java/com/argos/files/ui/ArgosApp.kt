@@ -73,6 +73,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,13 +92,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.argos.files.data.ArchiveRepository
 import com.argos.files.data.FileEntry
 import com.argos.files.data.LocalFileRepository
 import com.argos.files.data.RecentFilesRepository
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.DateFormat
@@ -212,15 +212,19 @@ private fun PermissionScreen(onRequest: () -> Unit) {
 @Composable
 private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val root = remember { repository.storageRoot }
+    val viewModel: FileBrowserViewModel = viewModel(
+        factory = remember(repository) { FileBrowserViewModelFactory(repository) }
+    )
+    val browserState by viewModel.state.collectAsState()
+    val entries = browserState.entries
+    val loading = browserState.isLoading
+    val error = browserState.error
+    val operationError = browserState.operationError
     val archiveRepository = remember { ArchiveRepository { repository.storageRoot } }
     val recentRepository = remember(context, repository) { RecentFilesRepository(context) { repository.storageRoot } }
     var currentDirectory by remember { mutableStateOf(root) }
-    var entries by remember { mutableStateOf<List<FileEntry>>(emptyList()) }
     var recentFiles by remember { mutableStateOf(recentRepository.list()) }
-    var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var searchOpen by remember { mutableStateOf(false) }
     var showHidden by remember { mutableStateOf(false) }
@@ -236,22 +240,10 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var selectedPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
     var transferFiles by remember { mutableStateOf<List<File>>(emptyList()) }
     var transferMode by remember { mutableStateOf("Copy") }
-    var operationError by remember { mutableStateOf<String?>(null) }
     var previewImage by remember { mutableStateOf<File?>(null) }
 
     LaunchedEffect(currentDirectory, refreshVersion, permissionCheck, query, showHidden) {
-        if (query.isNotBlank()) delay(300)
-        loading = true
-        error = null
-        val searchTerm = query.trim()
-        val result = withContext(Dispatchers.IO) {
-            runCatching {
-                if (searchTerm.isBlank()) repository.list(currentDirectory)
-                else repository.search(currentDirectory, searchTerm, includeHidden = showHidden)
-            }
-        }
-        result.onSuccess { entries = it }.onFailure { error = it.message ?: "Unable to read this folder." }
-        loading = false
+        viewModel.load(currentDirectory, query.trim(), showHidden)
         selectedPaths = emptySet()
     }
 
@@ -270,15 +262,10 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
 
     fun reload() { refreshVersion++ }
     fun runOperation(block: suspend () -> Unit, onSuccess: () -> Unit = {}) {
-        scope.launch {
-            operationError = null
-            val result = runCatching { withContext(Dispatchers.IO) { block() } }
-            result.onFailure { operationError = it.message ?: "The operation failed." }
-            if (result.isSuccess) {
-                reload()
-                recentFiles = recentRepository.list()
-                onSuccess()
-            }
+        viewModel.performOperation(block) {
+            reload()
+            recentFiles = recentRepository.list()
+            onSuccess()
         }
     }
 
