@@ -96,6 +96,8 @@ import com.argos.files.data.ArchiveRepository
 import com.argos.files.data.FileEntry
 import com.argos.files.data.LocalFileRepository
 import com.argos.files.data.RecentFilesRepository
+import com.argos.files.data.StorageLocation
+import com.argos.files.data.StorageLocationRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -211,25 +213,31 @@ private fun PermissionScreen(onRequest: () -> Unit) {
 @Composable
 private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     val context = LocalContext.current
-    val root = remember { repository.storageRoot }
+    val storageLocations = remember(context) { StorageLocationRepository(context).listLocations() }
+    var currentRoot by remember { mutableStateOf(repository.storageRoot) }
+    val root = currentRoot
+    val currentStorageLabel = storageLocations.firstOrNull { it.root == root }?.label ?: "Storage"
+    val activeRepository = remember(root) { LocalFileRepository { root } }
     val viewModel: FileBrowserViewModel = viewModel(
-        factory = remember(repository) { FileBrowserViewModelFactory(repository) }
+        key = root.absolutePath,
+        factory = remember(activeRepository) { FileBrowserViewModelFactory(activeRepository) }
     )
     val browserState by viewModel.state.collectAsState()
     val entries = browserState.entries
     val loading = browserState.isLoading
     val error = browserState.error
     val operationError = browserState.operationError
-    val archiveRepository = remember { ArchiveRepository { repository.storageRoot } }
-    val recentRepository = remember(context, repository) { RecentFilesRepository(context) { repository.storageRoot } }
-    var currentDirectory by remember { mutableStateOf(root) }
-    var recentFiles by remember { mutableStateOf(recentRepository.list()) }
+    val archiveRepository = remember(root) { ArchiveRepository { root } }
+    val recentRepository = remember(context, root) { RecentFilesRepository(context) { root } }
+    var currentDirectory by remember(root) { mutableStateOf(root) }
+    var recentFiles by remember(recentRepository) { mutableStateOf(recentRepository.list()) }
     var query by remember { mutableStateOf("") }
     var searchOpen by remember { mutableStateOf(false) }
     var showHidden by remember { mutableStateOf(false) }
     var sort by remember { mutableStateOf(FileSort.NAME) }
     var refreshVersion by remember { mutableStateOf(0) }
     var menuOpen by remember { mutableStateOf(false) }
+    var storageDialogOpen by remember { mutableStateOf(false) }
     var createDialog by remember { mutableStateOf(false) }
     var createMenuOpen by remember { mutableStateOf(false) }
     var createAsFile by remember { mutableStateOf(false) }
@@ -311,7 +319,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (selectedPaths.isEmpty()) currentDirectory.name.ifBlank { "Internal storage" } else "${selectedPaths.size} selected",
+                        if (selectedPaths.isEmpty()) if (currentDirectory == root) currentStorageLabel else currentDirectory.name else "${selectedPaths.size} selected",
                         color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
@@ -362,6 +370,13 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                         DropdownMenuItem(text = { Text("Sort by modified") }, onClick = { sort = FileSort.MODIFIED; menuOpen = false })
                         DropdownMenuItem(text = { Text("Sort by size") }, onClick = { sort = FileSort.SIZE; menuOpen = false })
                         DropdownMenuItem(text = { Text(if (showHidden) "Hide hidden files" else "Show hidden files") }, onClick = { showHidden = !showHidden; menuOpen = false })
+                        if (storageLocations.size > 1) {
+                            DropdownMenuItem(
+                                text = { Text("Storage locations") },
+                                onClick = { storageDialogOpen = true; menuOpen = false },
+                                leadingIcon = { Icon(Icons.Default.Storage, null) }
+                            )
+                        }
                         DropdownMenuItem(text = { Text("Refresh") }, onClick = { reload(); menuOpen = false }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
                     }
                 }
@@ -425,7 +440,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "Internal storage",
+                        currentStorageLabel,
                         color = if (breadcrumbSegments.isEmpty()) Blue else Muted,
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.clickable { currentDirectory = root }
@@ -545,6 +560,43 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                 }
             }
         }
+    }
+
+    if (storageDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { storageDialogOpen = false },
+            title = { Text("Storage locations") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    storageLocations.forEach { location ->
+                        TextButton(
+                            onClick = {
+                                currentRoot = location.root
+                                currentDirectory = location.root
+                                query = ""
+                                searchOpen = false
+                                selectedPaths = emptySet()
+                                transferFiles = emptyList()
+                                previewImage = null
+                                storageDialogOpen = false
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Storage, contentDescription = null, tint = Blue)
+                                Text(
+                                    location.label,
+                                    color = Ink,
+                                    modifier = Modifier.weight(1f).padding(start = 12.dp)
+                                )
+                                if (location.root == root) Icon(Icons.Default.Check, contentDescription = "Current storage", tint = Blue)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { storageDialogOpen = false }) { Text("Close") } }
+        )
     }
 
     if (createDialog) {
