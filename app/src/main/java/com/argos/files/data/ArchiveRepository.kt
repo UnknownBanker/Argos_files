@@ -28,7 +28,12 @@ class ArchiveRepository private constructor(
     private val root: File get() = rootProvider().canonicalFile
     private val roots: List<File> get() = allowedRootsProvider().map { it.canonicalFile }.distinct()
 
-    fun createZip(sources: List<File>, destinationDirectory: File, archiveName: String): File {
+    fun createZip(
+        sources: List<File>,
+        destinationDirectory: File,
+        archiveName: String,
+        onProgress: (completedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
+    ): File {
         require(sources.isNotEmpty()) { "Select at least one item to compress." }
         val destination = requireDirectory(destinationDirectory)
         val safeName = validateArchiveName(archiveName)
@@ -50,9 +55,14 @@ class ArchiveRepository private constructor(
             }
         }
 
+        val totalBytes = safeSources.sumOf(::treeSizeBytes).coerceAtLeast(1L)
+        var completedBytes = 0L
+        onProgress(0L, totalBytes)
         try {
             ZipOutputStream(BufferedOutputStream(FileOutputStream(archive))).use { zip ->
-                safeSources.forEach { source -> addToZip(zip, source, source.name) }
+                safeSources.forEach { source ->
+                    completedBytes = addToZip(zip, source, source.name, completedBytes, totalBytes, onProgress)
+                }
             }
         } catch (error: Exception) {
             archive.delete()
@@ -91,7 +101,12 @@ class ArchiveRepository private constructor(
         }
     }
 
-    fun extractEntry(archive: File, entryName: String, destinationDirectory: File): File {
+    fun extractEntry(
+        archive: File,
+        entryName: String,
+        destinationDirectory: File,
+        onProgress: (completedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
+    ): File {
         val source = requireItem(archive)
         require(source.isFile && source.extension.equals("zip", ignoreCase = true)) { "Select a ZIP archive." }
         val destinationRoot = requireDirectory(destinationDirectory)
@@ -102,6 +117,9 @@ class ArchiveRepository private constructor(
                 "The archive contains an unsafe file path."
             }
             require(!output.exists()) { "An item with this name already exists." }
+            val totalBytes = entry.size.coerceAtLeast(1L)
+            var completedBytes = 0L
+            onProgress(0L, totalBytes)
             if (entry.isDirectory) {
                 check(output.mkdirs()) { "Could not create the extracted folder." }
             } else {
@@ -118,6 +136,8 @@ class ArchiveRepository private constructor(
                                 total += count
                                 require(total <= MAX_UNCOMPRESSED_BYTES) { "The archive entry is too large to extract." }
                                 target.write(buffer, 0, count)
+                                completedBytes += count
+                                onProgress(completedBytes.coerceAtMost(totalBytes), totalBytes)
                             }
                         }
                     }
@@ -130,7 +150,10 @@ class ArchiveRepository private constructor(
         }
     }
 
-    fun extractToNewFolder(archive: File): File {
+    fun extractToNewFolder(
+        archive: File,
+        onProgress: (completedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
+    ): File {
         val source = requireItem(archive)
         require(source.isFile && source.extension.equals("zip", ignoreCase = true)) {
             "Select a ZIP archive."
@@ -139,7 +162,9 @@ class ArchiveRepository private constructor(
         require(!destination.exists()) { "The extraction folder already exists." }
         check(destination.mkdir()) { "Could not create the extraction folder." }
         return try {
-            extract(source, destination)
+            val totalBytes = treeSizeBytes(source).coerceAtLeast(1L)
+            onProgress(0L, totalBytes)
+            extract(source, destination, onProgress, totalBytes)
             destination
         } catch (error: Exception) {
             destination.deleteRecursively()
@@ -147,7 +172,12 @@ class ArchiveRepository private constructor(
         }
     }
 
-    private fun extract(archive: File, destination: File) {
+    private fun extract(
+        archive: File,
+        destination: File,
+        onProgress: (Long, Long) -> Unit,
+        totalBytes: Long
+    ) {
         val destinationRoot = destination.canonicalFile
         var entryCount = 0
         var totalBytes = 0L
@@ -174,6 +204,7 @@ class ArchiveRepository private constructor(
                             totalBytes += count
                             require(totalBytes <= MAX_UNCOMPRESSED_BYTES) { "The archive is too large to extract." }
                             target.write(buffer, 0, count)
+                            onProgress(totalBytes.coerceAtMost(totalBytes), totalBytes)
                         }
                     }
                 }
@@ -182,7 +213,21 @@ class ArchiveRepository private constructor(
         }
     }
 
-    private fun addToZip(zip: ZipOutputStream, source: File, entryName: String) {
+    private fun treeSizeBytes(file: File): Long {
+        if (java.nio.file.Files.isSymbolicLink(file.toPath())) return 0L
+        if (file.isFile) return file.length()
+        return file.listFiles()?.sumOf(::treeSizeBytes) ?: 0L
+    }
+
+    private fun addToZip(
+        zip: ZipOutputStream,
+        source: File,
+        entryName: String,
+        completedBefore: Long,
+        totalBytes: Long,
+        onProgress: (Long, Long) -> Unit
+    ): Long {
+        var completed = completedBefore
         if (source.isDirectory) {
             val directoryName = if (entryName.endsWith("/")) entryName else "$entryName/"
             zip.putNextEntry(ZipEntry(directoryName).apply { time = source.lastModified() })
@@ -192,7 +237,7 @@ class ArchiveRepository private constructor(
                 require(!java.nio.file.Files.isSymbolicLink(child.toPath())) {
                     "Symbolic links cannot be added to ZIP archives."
                 }
-                addToZip(zip, child, "$directoryName${child.name}")
+                completed = addToZip(zip, child, "$directoryName${child.name}", completed, totalBytes, onProgress)
             }
         } else {
             zip.putNextEntry(ZipEntry(entryName).apply { time = source.lastModified() })
