@@ -20,7 +20,7 @@ An Android file manager built with Kotlin, Jetpack Compose and Material Design 3
 - Folder-first listing, name/modified/size sorting and hidden-file visibility.
 - Debounced recursive name search with hidden-file filtering and a bounded result set.
 - Create empty files and folders, rename, delete, inspect properties, multi-select, copy and move.
-- In-app sampled image and paginated PDF previews; other file types open through Android intents using a configured `FileProvider`.
+- In-app sampled image and paginated PDF previews plus a bounded UTF-8 text editor; other file types open through Android intents using a configured `FileProvider`.
 - Single-file and multi-file sharing through URI-granted `FileProvider` links.
 - ZIP creation and extraction with traversal protection, entry-count and expanded-size limits.
 - MVVM browser state using AndroidX ViewModel and StateFlow.
