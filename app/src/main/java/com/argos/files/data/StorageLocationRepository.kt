@@ -27,10 +27,7 @@ class StorageLocationRepository(private val context: Context) {
             }
         }
 
-        val suffix = File(
-            File(File("Android"), "data"),
-            File(context.packageName, "files")
-        ).path
+        val suffix = File(File("Android", "data"), "${context.packageName}/files").path
         context.getExternalFilesDirs(null).orEmpty().filterNotNull().forEach { appDirectory ->
             val path = appDirectory.absolutePath
             val marker = File.separator + suffix
