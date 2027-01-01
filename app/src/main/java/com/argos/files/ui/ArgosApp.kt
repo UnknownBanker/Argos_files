@@ -322,7 +322,9 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (selectedPaths.isEmpty()) if (currentDirectory == root) currentStorageLabel else currentDirectory.name else "${selectedPaths.size} selected",
+                        if (selectedPaths.isEmpty()) {
+                            if (currentDirectory == root) currentStorageLabel else currentDirectory.name
+                        } else "${selectedPaths.size} selected",
                         color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
