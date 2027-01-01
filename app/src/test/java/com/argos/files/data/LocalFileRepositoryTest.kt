@@ -1,0 +1,87 @@
+package com.argos.files.data
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+class LocalFileRepositoryTest {
+    private lateinit var root: File
+    private lateinit var repository: LocalFileRepository
+
+    @Before
+    fun setUp() {
+        root = Files.createTempDirectory("argos-files-test").toFile()
+        repository = LocalFileRepository { root }
+    }
+
+    @After
+    fun tearDown() {
+        root.deleteRecursivelyForTest()
+    }
+
+    @Test
+    fun listsFoldersBeforeFilesAndSortsNames() {
+        File(root, "z-file.txt").writeText("z")
+        File(root, "A-file.txt").writeText("a")
+        File(root, "B-folder").mkdir()
+        File(root, "a-folder").mkdir()
+
+        val names = repository.list(root).map { it.name }
+
+        assertEquals(listOf("a-folder", "B-folder", "A-file.txt", "z-file.txt"), names)
+    }
+
+    @Test
+    fun createsAndRenamesFolder() {
+        val created = repository.createFolder(root, "New folder")
+        val renamed = repository.rename(created, "Renamed")
+
+        assertFalse(created.exists())
+        assertTrue(renamed.isDirectory)
+        assertEquals("Renamed", renamed.name)
+    }
+
+    @Test
+    fun copiesAndMovesFiles() {
+        val source = File(root, "source.txt").apply { writeText("argos") }
+        val destination = repository.createFolder(root, "destination")
+
+        val copied = repository.copy(source, destination)
+        assertEquals("argos", copied.readText())
+        assertTrue(source.exists())
+
+        val moved = repository.move(source, destination)
+        assertEquals("argos", moved.readText())
+        assertFalse(source.exists())
+    }
+
+    @Test
+    fun recursivelyDeletesSelectedDirectory() {
+        val folder = File(root, "folder/child").apply { mkdirs() }
+        File(folder, "data.txt").writeText("data")
+
+        repository.delete(listOf(folder.parentFile!!))
+
+        assertFalse(folder.parentFile!!.exists())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsPathOutsideStorage() {
+        repository.createFolder(root.parentFile!!, "outside")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun refusesToDeleteStorageRoot() {
+        repository.delete(listOf(root))
+    }
+
+    private fun File.deleteRecursivelyForTest() {
+        if (isDirectory) listFiles()?.forEach { it.deleteRecursivelyForTest() }
+        delete()
+    }
+}
