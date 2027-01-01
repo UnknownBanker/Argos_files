@@ -1,7 +1,6 @@
 package com.argos.files.ui
 
 import android.content.Context
-import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,7 +22,7 @@ import java.util.Locale
 
 /** Immutable UI state for the provider-backed browser. */
 data class FileUiState(
-    val folderStack: List<Uri> = emptyList(),
+    val folderStack: List<DocumentFile> = emptyList(),
     val folderLabels: List<String> = emptyList(),
     val items: List<FileItem> = emptyList(),
     val isLoading: Boolean = false,
@@ -32,15 +31,15 @@ data class FileUiState(
     val recursiveSearch: Boolean = false,
     val sort: FileSort = FileSort.NAME,
     val grid: Boolean = false,
-    val selectedUris: Set<Uri> = emptySet(),
+    val selectedUris: Set<android.net.Uri> = emptySet(),
     val progress: Float? = null,
     val progressLabel: String? = null,
-    val pendingDelete: Set<Uri> = emptySet()
+    val pendingDelete: Set<android.net.Uri> = emptySet()
 )
 
 /** StateFlow-based file browser and operation coordinator. */
 class FileViewModel(
-    private val appContext: Context,
+    appContext: Context,
     private val repository: FileRepository = SafFileRepository(appContext.contentResolver)
 ) : ViewModel() {
     private val _state = MutableStateFlow(FileUiState())
@@ -51,7 +50,7 @@ class FileViewModel(
 
     /** Opens a SAF folder and appends it to the breadcrumb stack. */
     fun openFolder(folder: DocumentFile, label: String = folder.name.orEmpty(), reset: Boolean = false) {
-        val stack = if (reset || _state.value.folderStack.isEmpty()) listOf(folder.uri) else _state.value.folderStack + folder.uri
+        val stack = if (reset || _state.value.folderStack.isEmpty()) listOf(folder) else _state.value.folderStack + folder
         val labels = if (reset || _state.value.folderLabels.isEmpty()) listOf(label) else _state.value.folderLabels + label
         load(folder, stack, labels)
     }
@@ -60,18 +59,13 @@ class FileViewModel(
     fun navigateTo(index: Int) {
         val current = _state.value
         if (index !in current.folderStack.indices) return
-        val uri = current.folderStack[index]
-        val folder = DocumentFile.fromTreeUri(appContext, uri)
-            ?: DocumentFile.fromSingleUri(appContext, uri)
-            ?: return
-        load(folder, current.folderStack.take(index + 1), current.folderLabels.take(index + 1))
+        load(current.folderStack[index], current.folderStack.take(index + 1), current.folderLabels.take(index + 1))
     }
 
     /** Reloads the current folder after a file operation. */
     fun refresh() {
         val current = _state.value
-        val uri = current.folderStack.lastOrNull() ?: return
-        val folder = DocumentFile.fromTreeUri(appContext, uri) ?: DocumentFile.fromSingleUri(appContext, uri) ?: return
+        val folder = current.folderStack.lastOrNull() ?: return
         load(folder, current.folderStack, current.folderLabels)
     }
 
@@ -94,7 +88,7 @@ class FileViewModel(
     }
 
     /** Toggles selection for a file or directory. */
-    fun toggleSelection(uri: Uri) = _state.update {
+    fun toggleSelection(uri: android.net.Uri) = _state.update {
         val next = it.selectedUris.toMutableSet().apply { if (!add(uri)) remove(uri) }
         it.copy(selectedUris = next)
     }
@@ -109,25 +103,25 @@ class FileViewModel(
     }
 
     /** Renames the selected item. */
-    fun rename(uri: Uri, name: String) = runOperation {
+    fun rename(uri: android.net.Uri, name: String) = runOperation {
         repository.rename(document(uri), name)
         refresh()
     }
 
     /** Copies an item into the supplied destination directory. */
-    fun copy(uri: Uri, destination: DocumentFile) = runOperation {
+    fun copy(uri: android.net.Uri, destination: DocumentFile) = runOperation {
         repository.copy(document(uri), destination, ::updateProgress)
         refresh()
     }
 
     /** Moves an item into the supplied destination directory. */
-    fun move(uri: Uri, destination: DocumentFile) = runOperation {
+    fun move(uri: android.net.Uri, destination: DocumentFile) = runOperation {
         repository.move(document(uri), destination, ::updateProgress)
         refresh()
     }
 
     /** Requests delete confirmation; no storage mutation occurs yet. */
-    fun requestDelete(uris: Set<Uri>) = _state.update { it.copy(pendingDelete = uris) }
+    fun requestDelete(uris: Set<android.net.Uri>) = _state.update { it.copy(pendingDelete = uris) }
 
     /** Deletes only the items confirmed by the user. */
     fun confirmDelete() {
@@ -162,7 +156,7 @@ class FileViewModel(
         }
     }
 
-    private fun load(folder: DocumentFile, stack: List<Uri>, labels: List<String>) {
+    private fun load(folder: DocumentFile, stack: List<DocumentFile>, labels: List<String>) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null, searchQuery = "", selectedUris = emptySet()) }
@@ -181,10 +175,9 @@ class FileViewModel(
 
     private suspend fun refreshSearch() {
         val current = _state.value
-        val uri = current.folderStack.lastOrNull() ?: return
+        val folder = current.folderStack.lastOrNull() ?: return
         val query = current.searchQuery.trim()
         if (query.isEmpty()) { refresh(); return }
-        val folder = DocumentFile.fromTreeUri(appContext, uri) ?: DocumentFile.fromSingleUri(appContext, uri) ?: return
         _state.update { it.copy(isLoading = true, error = null) }
         try {
             val results = repository.search(folder, query, current.recursiveSearch)
@@ -196,14 +189,11 @@ class FileViewModel(
         }
     }
 
-    private fun currentFolder(): DocumentFile {
-        val uri = _state.value.folderStack.lastOrNull() ?: error("आधी फोल्डर उघडा.")
-        return DocumentFile.fromTreeUri(appContext, uri) ?: DocumentFile.fromSingleUri(appContext, uri)
-        ?: error("फोल्डरची परवानगी उपलब्ध नाही.")
-    }
+    private fun currentFolder(): DocumentFile =
+        _state.value.folderStack.lastOrNull() ?: error("आधी फोल्डर उघडा.")
 
-    private fun document(uri: Uri): DocumentFile =
-        DocumentFile.fromSingleUri(appContext, uri) ?: error("फाइल उपलब्ध नाही किंवा परवानगी रद्द झाली आहे.")
+    private suspend fun document(uri: android.net.Uri): DocumentFile =
+        repository.resolve(uri) ?: error("फाइल उपलब्ध नाही किंवा परवानगी रद्द झाली आहे. फोल्डर पुन्हा उघडा.")
 
     private fun runOperation(block: suspend () -> Unit) {
         viewModelScope.launch {
