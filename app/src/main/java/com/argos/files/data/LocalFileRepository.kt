@@ -113,8 +113,16 @@ class LocalFileRepository(
             originals.forEach { source ->
                 val target = File(destinationRoot, source.name)
                 if (!source.renameTo(target)) {
-                    copyRecursively(source, target)
-                    check(deleteRecursively(source)) { "Copied ${source.name} but could not remove the original." }
+                    try {
+                        copyRecursively(source, target)
+                        if (!deleteRecursively(source)) {
+                            deleteRecursively(target)
+                            throw IllegalStateException("Copied ${source.name} but could not remove the original.")
+                        }
+                    } catch (failure: Exception) {
+                        if (target.exists()) deleteRecursively(target)
+                        throw failure
+                    }
                 }
                 completed.add(source to target)
             }
