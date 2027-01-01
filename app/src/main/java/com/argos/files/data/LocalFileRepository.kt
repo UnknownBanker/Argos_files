@@ -162,14 +162,21 @@ class LocalFileRepository(
     fun copy(source: File, destinationDirectory: File): File =
         copyAll(listOf(source), destinationDirectory).single()
 
-    fun copyAll(sources: List<File>, destinationDirectory: File): List<File> {
+    fun copyAll(
+        sources: List<File>,
+        destinationDirectory: File,
+        onProgress: (completedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
+    ): List<File> {
         val (originals, destinationRoot) = validateTransfer(sources, destinationDirectory)
         val created = ArrayList<File>()
+        val totalBytes = originals.sumOf(::treeSizeBytes).coerceAtLeast(1L)
+        var completedBytes = 0L
+        onProgress(0L, totalBytes)
         try {
             originals.forEach { source ->
                 val target = File(destinationRoot, source.name)
                 created.add(target)
-                copyRecursively(source, target)
+                completedBytes = copyRecursively(source, target, completedBytes, totalBytes, onProgress)
             }
         } catch (failure: Exception) {
             created.asReversed().forEach { target -> runCatching { deleteRecursively(target) } }
@@ -181,15 +188,22 @@ class LocalFileRepository(
     fun move(source: File, destinationDirectory: File): File =
         moveAll(listOf(source), destinationDirectory).single()
 
-    fun moveAll(sources: List<File>, destinationDirectory: File): List<File> {
+    fun moveAll(
+        sources: List<File>,
+        destinationDirectory: File,
+        onProgress: (completedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
+    ): List<File> {
         val (originals, destinationRoot) = validateTransfer(sources, destinationDirectory)
         val completed = ArrayList<Pair<File, File>>()
+        val totalBytes = originals.sumOf(::treeSizeBytes).coerceAtLeast(1L)
+        var completedBytes = 0L
+        onProgress(0L, totalBytes)
         try {
             originals.forEach { source ->
                 val target = File(destinationRoot, source.name)
                 if (!source.renameTo(target)) {
                     try {
-                        copyRecursively(source, target)
+                        completedBytes = copyRecursively(source, target, completedBytes, totalBytes, onProgress)
                         if (!deleteRecursively(source)) {
                             deleteRecursively(target)
                             throw IllegalStateException("Copied ${source.name} but could not remove the original.")
@@ -200,6 +214,8 @@ class LocalFileRepository(
                     }
                 }
                 completed.add(source to target)
+                if (source.exists()) completedBytes = (completedBytes + treeSizeBytes(source)).coerceAtMost(totalBytes)
+                onProgress(completedBytes.coerceAtMost(totalBytes), totalBytes)
             }
         } catch (failure: Exception) {
             completed.asReversed().forEach { (original, moved) ->
@@ -262,7 +278,20 @@ class LocalFileRepository(
     private fun isInsideStorage(file: File): Boolean =
         storageRoots.any { root -> file == root || file.toPath().startsWith(root.toPath()) }
 
-    private fun copyRecursively(source: File, destination: File) {
+    private fun treeSizeBytes(file: File): Long {
+        if (Files.isSymbolicLink(file.toPath())) return 0L
+        if (file.isFile) return file.length()
+        return file.listFiles()?.sumOf(::treeSizeBytes) ?: 0L
+    }
+
+    private fun copyRecursively(
+        source: File,
+        destination: File,
+        completedBefore: Long = 0L,
+        totalBytes: Long = 1L,
+        onProgress: (Long, Long) -> Unit = { _, _ -> }
+    ): Long {
+        var completed = completedBefore
         if (source.isDirectory) {
             check(destination.mkdir()) { "Could not create ${destination.name}." }
             val children = source.listFiles() ?: throw IllegalStateException("Unable to read ${source.name}.")
@@ -270,15 +299,25 @@ class LocalFileRepository(
                 "This folder contains symbolic links and cannot be copied safely."
             }
             children.forEach { child ->
-                copyRecursively(child, File(destination, child.name))
+                completed = copyRecursively(child, File(destination, child.name), completed, totalBytes, onProgress)
             }
             destination.setLastModified(source.lastModified())
         } else {
             FileInputStream(source).use { input ->
-                FileOutputStream(destination).use { output -> input.copyTo(output) }
+                FileOutputStream(destination).use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        completed += count
+                        onProgress(completed.coerceAtMost(totalBytes), totalBytes)
+                    }
+                }
             }
             destination.setLastModified(source.lastModified())
         }
+        return completed
     }
 
     private fun deleteRecursively(file: File): Boolean {
