@@ -76,7 +76,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -224,7 +224,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
         key = root.absolutePath,
         factory = remember(activeRepository) { FileBrowserViewModelFactory(activeRepository) }
     )
-    val browserState by viewModel.state.collectAsState()
+    val browserState by viewModel.state.collectAsStateWithLifecycle()
     val entries = browserState.entries
     val loading = browserState.isLoading
     val error = browserState.error
