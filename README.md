@@ -22,6 +22,7 @@ An Android file manager built with Kotlin, Jetpack Compose and Material Design 3
 - In-app sampled image preview; other file types open through Android intents using a configured `FileProvider`.
 - Single-file and multi-file sharing through URI-granted `FileProvider` links.
 - ZIP creation and extraction with traversal protection, entry-count and expanded-size limits.
+- MVVM browser state using AndroidX ViewModel and StateFlow.
 - Filesystem operations run off the main thread.
 - Path containment checks and symbolic-link safeguards in the repository.
 - Unit tests for listing, folder creation, rename, copy, move, deletion and path boundaries.
