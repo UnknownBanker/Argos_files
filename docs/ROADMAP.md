@@ -12,6 +12,12 @@
 - [x] Make every workflow manual.
 - [x] Isolate Debug APK generation and SHA-256 output.
 
+## User interface
+- [x] Refresh the file browser header and storage entry point with a compact Material 3 layout.
+- [x] Replace generic storage onboarding with a clear English empty state and direct folder-picker action.
+- [x] Redesign list and grid items with consistent icon surfaces, subtle outlines and clearer selection states.
+- [ ] Add dedicated home, recent-files and storage-overview destinations with full navigation.
+
 ## Core file management
 - [x] Basic file and folder details (MIME type, size, modified time and access flags); advanced sorting/filtering remains.
 - [x] Open files using safe content URI handling and read grants.
@@ -44,7 +50,8 @@
 - [x] In-app ZIP archive entry listing with streamed uncompressed-size calculation (device/integration validation still required).
 - [x] Selective ZIP extraction for files/folders and extract-and-open for individual files (device/integration validation still required).
 - [ ] Encrypted archive support.
-- [ ] Text, image, PDF and APK information viewers.
+- [x] In-app image, text and JSON previews; other supported formats open through Android handlers.
+- [ ] In-app PDF preview and APK information viewer.
 - [x] Storage usage overview for mounted shared-storage volumes using Android filesystem capacity data (device validation still required).
 - [ ] Optional network storage providers after license/security review.
 - [ ] Optional root integration only after a dedicated threat model.
