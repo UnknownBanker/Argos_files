@@ -147,6 +147,7 @@ class ArchiveRepository private constructor(
                     throw failure
                 }
             }
+            onProgress(totalBytes, totalBytes)
             output
         }
     }
