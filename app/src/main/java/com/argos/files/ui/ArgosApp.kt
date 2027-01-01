@@ -201,8 +201,9 @@ fun ArgosApp() {
         val reversePath = mutableListOf<DocumentFile>()
         var ancestor: DocumentFile? = folder
         while (ancestor != null && ancestor.uri != current?.uri && reversePath.size < 64) {
-            reversePath += ancestor
-            ancestor = runCatching { ancestor.parentFile }.getOrNull()
+            val currentAncestor = ancestor
+            reversePath += currentAncestor
+            ancestor = runCatching { currentAncestor.parentFile }.getOrNull()
         }
         val nextStack = if (current != null && ancestor?.uri == current.uri) {
             browserState.folderStack + reversePath.asReversed()
