@@ -677,7 +677,68 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                             }
                         }
                     }
-                    items(visibleEntries, key = { it.path }) { entry ->
+                    if (isGridView) {
+                        items(visibleEntries.chunked(2), key = { row -> row.first().path }) { rowEntries ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                rowEntries.forEach { entry ->
+
+                        val selected = entry.path in selectedPaths
+                        FileGridItem(
+                            entry = entry,
+                                    modifier = Modifier.weight(1f),
+                            selected = selected,
+                            showParentPath = query.isNotBlank() || activeCategory != null,
+                            onClick = {
+                                if (selectedPaths.isNotEmpty()) {
+                                    selectedPaths = if (selected) selectedPaths - entry.path else selectedPaths + entry.path
+                                } else if (entry.isDirectory) {
+                                    currentDirectory = entry.file
+                                    query = ""
+                                    activeCategory = null
+                                } else {
+                                    runCatching { recentRepository.record(entry.file) }
+                                    recentFiles = recentRepository.list()
+                                    when {
+                                        isImageFile(entry.extension) -> previewImage = entry.file
+                                        isTextFile(entry.extension) -> textEditorFile = entry.file
+                                        entry.extension == "zip" -> previewArchive = entry.file
+                                        else -> openFile(context, entry.file)
+                                    }
+                                }
+                            },
+                            onLongClick = {
+                                selectedPaths = if (selected) selectedPaths - entry.path else selectedPaths + entry.path
+                            },
+                            isStarred = entry.path in starredPaths,
+                            onToggleStar = {
+                                runCatching { bookmarksRepository.toggle(entry.file) }
+                                    .onFailure { Toast.makeText(context, it.message ?: "Unable to update Starred", Toast.LENGTH_SHORT).show() }
+                                starredItems = bookmarksRepository.list()
+                            },
+                            onRename = { nameInput = entry.name; renameTarget = entry.file },
+                            onDetails = { detailsTarget = entry.file },
+                            onDelete = { deleteTargets = listOf(entry.file) },
+                            onShare = { shareFiles(context, listOf(entry.file)) },
+                            onCompress = {
+                                runOperation(block = {
+                                    archiveRepository.createZip(listOf(entry.file), currentDirectory, entry.file.nameWithoutExtension)
+                                })
+                            },
+                            onExtract = {
+                                runOperation(block = { archiveRepository.extractToNewFolder(entry.file) })
+                            },
+                            onBrowseArchive = { previewArchive = entry.file }
+                        )
+                    
+                                }
+                                if (rowEntries.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    } else {
+                        items(visibleEntries, key = { it.path }) { entry ->
                         val selected = entry.path in selectedPaths
                         FileRow(
                             entry = entry,
@@ -724,6 +785,7 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                             },
                             onBrowseArchive = { previewArchive = entry.file }
                         )
+                    }
                     }
                 }
             }
