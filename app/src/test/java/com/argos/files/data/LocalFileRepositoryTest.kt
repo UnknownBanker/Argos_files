@@ -91,6 +91,33 @@ class LocalFileRepositoryTest {
     }
 
     @Test
+    fun batchCopyAndMoveWorkForMultipleFiles() {
+        val first = File(root, "first.txt").apply { writeText("1") }
+        val second = File(root, "second.txt").apply { writeText("2") }
+        val copyTarget = repository.createFolder(root, "copies")
+
+        val copied = repository.copyAll(listOf(first, second), copyTarget)
+        assertEquals(listOf("1", "2"), copied.map { it.readText() })
+
+        val moveTarget = repository.createFolder(root, "moves")
+        val moved = repository.moveAll(listOf(first, second), moveTarget)
+        assertEquals(listOf("1", "2"), moved.map { it.readText() })
+        assertFalse(first.exists())
+        assertFalse(second.exists())
+    }
+
+    @Test
+    fun batchCopyRejectsDuplicateNamesBeforeWritingAnything() {
+        val first = File(root, "one/same.txt").apply { parentFile!!.mkdirs(); writeText("1") }
+        val second = File(root, "two/same.txt").apply { parentFile!!.mkdirs(); writeText("2") }
+
+        val result = runCatching { repository.copyAll(listOf(first, second), root) }
+
+        assertTrue(result.isFailure)
+        assertFalse(File(root, "same.txt").exists())
+    }
+
+    @Test
     fun recursivelyDeletesSelectedDirectory() {
         val folder = File(root, "folder/child").apply { mkdirs() }
         File(folder, "data.txt").writeText("data")
