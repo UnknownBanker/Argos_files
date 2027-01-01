@@ -1,6 +1,5 @@
 package com.argos.files.ui
 
-import android.os.StatFs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -95,6 +94,7 @@ fun CleanDashboard(
         Text("Storage breakdown", color = Color(0xFF202124), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         if (scanning) CircularProgressIndicator()
         analysisError?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+        analysis?.let { Text("${it.scannedFiles} files scanned${if (it.scanErrors > 0) " · ${it.scanErrors} folders could not be read" else ""}", color = Color(0xFF5F6368), style = androidx.compose.material3.MaterialTheme.typography.labelSmall) }
         analysis?.categories?.forEach { category ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("${category.label} · ${category.fileCount} files", color = Color(0xFF202124), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
