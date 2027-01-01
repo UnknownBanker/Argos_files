@@ -58,10 +58,7 @@ import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ArgosApp(
-    darkTheme: Boolean,
-    onDarkThemeChange: (Boolean) -> Unit
-) {
+fun ArgosApp() {
     val context = LocalContext.current
     val folderStack = remember { mutableStateListOf<File>() }
     var currentFolder by remember { mutableStateOf<File?>(null) }
