@@ -613,7 +613,8 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                             },
                             isStarred = entry.path in starredPaths,
                             onToggleStar = {
-                                bookmarksRepository.toggle(entry.file)
+                                runCatching { bookmarksRepository.toggle(entry.file) }
+                                    .onFailure { Toast.makeText(context, it.message ?: "Unable to update Starred", Toast.LENGTH_SHORT).show() }
                                 starredItems = bookmarksRepository.list()
                             },
                             onRename = { nameInput = entry.name; renameTarget = entry.file },
