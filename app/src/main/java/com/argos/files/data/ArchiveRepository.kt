@@ -17,8 +17,16 @@ data class ArchiveEntry(
     val compressedSizeBytes: Long
 )
 
-class ArchiveRepository(private val rootProvider: () -> File) {
+class ArchiveRepository private constructor(
+    private val rootProvider: () -> File,
+    private val allowedRootsProvider: () -> List<File>
+) {
+    constructor(rootProvider: () -> File) : this(rootProvider, { listOf(rootProvider()) })
+
+    constructor(rootProvider: () -> File, allowedRoots: List<File>) : this(rootProvider, { allowedRoots })
+
     private val root: File get() = rootProvider().canonicalFile
+    private val roots: List<File> get() = allowedRootsProvider().map { it.canonicalFile }.distinct()
 
     fun createZip(sources: List<File>, destinationDirectory: File, archiveName: String): File {
         require(sources.isNotEmpty()) { "Select at least one item to compress." }
@@ -202,12 +210,12 @@ class ArchiveRepository(private val rootProvider: () -> File) {
     private fun requireItem(file: File): File {
         require(!java.nio.file.Files.isSymbolicLink(file.toPath())) { "Symbolic links are not supported." }
         val safe = file.canonicalFile
-        require(safe != root && isInsideRoot(safe) && safe.exists()) { "The selected item is not available." }
+        require(roots.none { safe == it } && isInsideRoot(safe) && safe.exists()) { "The selected item is not available." }
         return safe
     }
 
     private fun isInsideRoot(file: File): Boolean =
-        file == root || file.toPath().startsWith(root.toPath())
+        roots.any { storageRoot -> file == storageRoot || file.toPath().startsWith(storageRoot.toPath()) }
 
     private fun validateArchiveName(value: String): String {
         val name = value.trim()
