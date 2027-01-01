@@ -36,9 +36,10 @@ class LocalFileRepository(
             val canonical = runCatching { current.canonicalFile }.getOrNull() ?: continue
             if (!isInsideStorage(canonical) || !visited.add(canonical.path)) continue
             val children = runCatching { current.listFiles()?.toList() }.getOrNull() ?: continue
-            children.forEach { child ->
-                if (Files.isSymbolicLink(child.toPath())) return@forEach
-                if (!includeHidden && child.name.startsWith(".")) return@forEach
+            for (child in children) {
+                if (results.size >= maxResults) break
+                if (Files.isSymbolicLink(child.toPath())) continue
+                if (!includeHidden && child.name.startsWith(".")) continue
                 if (child.name.contains(needle, ignoreCase = true)) {
                     results.add(FileEntry(child))
                 }
