@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -51,6 +52,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -100,7 +102,7 @@ private fun formatBytes(bytes: Long): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ArgosApp() {
+fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -146,6 +148,7 @@ fun ArgosApp() {
     var showShortcutsDialog by remember { mutableStateOf(false) }
     var showStorageLocationsDialog by remember { mutableStateOf(false) }
     var showStorageUsageDialog by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
     var archiveViewerFile by remember { mutableStateOf<DocumentFile?>(null) }
     var previewFile by remember { mutableStateOf<DocumentFile?>(null) }
     var bookmarks by remember { mutableStateOf(FolderShortcutStore.load(context, "bookmarks")) }
@@ -720,6 +723,55 @@ fun ArgosApp() {
     }
 
 
+    if (showSettingsDialog) {
+        AlertDialog(
+            onDismissRequest = { showSettingsDialog = false },
+            title = { Text("Settings") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("APPEARANCE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Dark theme", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                            Text(
+                                "Use a darker color palette throughout the app.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(checked = darkTheme, onCheckedChange = onDarkThemeChange)
+                    }
+                    androidx.compose.material3.HorizontalDivider()
+                    Text("STORAGE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    TextButton(
+                        onClick = {
+                            showSettingsDialog = false
+                            showStorageLocationsDialog = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Storage locations", modifier = Modifier.fillMaxWidth()) }
+                    TextButton(
+                        onClick = {
+                            showSettingsDialog = false
+                            showStorageUsageDialog = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Storage usage", modifier = Modifier.fillMaxWidth()) }
+                    androidx.compose.material3.HorizontalDivider()
+                    Text("ABOUT", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text("Argos Files · Version 1.0.0", style = MaterialTheme.typography.bodyMedium)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSettingsDialog = false }) { Text("Done") }
+            }
+        )
+    }
+
     if (showStorageUsageDialog) {
         StorageUsageDialog(onDismiss = { showStorageUsageDialog = false })
     }
@@ -1114,6 +1166,9 @@ fun ArgosApp() {
                     }
                     IconButton(onClick = { showStorageUsageDialog = true }, enabled = !isWorking) {
                         Icon(Icons.Default.Storage, contentDescription = "Storage usage")
+                    }
+                    IconButton(onClick = { showSettingsDialog = true }) {
+                        Icon(Icons.Default.Settings, contentDescription = "Settings")
                     }
                     if (currentFolder != null && selectionMode && selectedUris.isNotEmpty()) {
                         IconButton(onClick = { shareSelectedFiles() }, enabled = !isWorking) {
