@@ -201,6 +201,7 @@ class LocalFileRepository(
         try {
             originals.forEach { source ->
                 val target = File(destinationRoot, source.name)
+                val progressBeforeItem = completedBytes
                 if (!source.renameTo(target)) {
                     try {
                         completedBytes = copyRecursively(source, target, completedBytes, totalBytes, onProgress)
@@ -214,7 +215,7 @@ class LocalFileRepository(
                     }
                 }
                 completed.add(source to target)
-                if (source.exists()) completedBytes = (completedBytes + treeSizeBytes(source)).coerceAtMost(totalBytes)
+                if (completedBytes == progressBeforeItem) completedBytes = (completedBytes + treeSizeBytes(target)).coerceAtMost(totalBytes)
                 onProgress(completedBytes.coerceAtMost(totalBytes), totalBytes)
             }
         } catch (failure: Exception) {
