@@ -1379,7 +1379,7 @@ fun ArgosApp(darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit) {
                 }
             } else if (isLoading) {
                 CircularProgressIndicator(modifier = Modifier.padding(24.dp))
-            } else if (children.isEmpty()) {
+            } else if (children.isEmpty() && searchQuery.isBlank()) {
                 Text("This folder is empty.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (visibleChildren.isEmpty()) {
                 Text("No matching items found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
