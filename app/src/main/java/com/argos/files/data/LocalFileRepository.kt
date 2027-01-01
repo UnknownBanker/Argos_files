@@ -94,7 +94,10 @@ class LocalFileRepository(
         if (source.isDirectory) {
             check(destination.mkdir()) { "Could not create ${destination.name}." }
             val children = source.listFiles() ?: throw IllegalStateException("Unable to read ${source.name}.")
-            children.filterNot { Files.isSymbolicLink(it.toPath()) }.forEach { child ->
+            require(children.none { Files.isSymbolicLink(it.toPath()) }) {
+                "This folder contains symbolic links and cannot be copied safely."
+            }
+            children.forEach { child ->
                 copyRecursively(child, File(destination, child.name))
             }
         } else {
@@ -108,7 +111,13 @@ class LocalFileRepository(
     private fun deleteRecursively(file: File): Boolean {
         if (file.isDirectory) {
             val children = file.listFiles() ?: return false
-            if (children.any { Files.isSymbolicLink(it.toPath()) || !deleteRecursively(it) }) return false
+            for (child in children) {
+                if (Files.isSymbolicLink(child.toPath())) {
+                    runCatching { Files.delete(child.toPath()) }.getOrElse { return false }
+                } else if (!deleteRecursively(child)) {
+                    return false
+                }
+            }
         }
         return file.delete()
     }
