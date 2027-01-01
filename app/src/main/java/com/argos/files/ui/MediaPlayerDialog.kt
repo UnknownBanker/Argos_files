@@ -24,6 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,27 +39,34 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import java.io.File
+import java.nio.file.Files
 
 @Composable
 fun MediaPlayerDialog(file: File, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val player = remember(context, file) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
-            prepare()
-            playWhenReady = true
         }
     }
     var playbackError by remember(player) { mutableStateOf<String?>(null) }
 
-    DisposableEffect(player) {
+    DisposableEffect(player, lifecycleOwner) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 playbackError = error.localizedMessage ?: "This media file could not be played."
             }
         }
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) player.pause()
+        }
         player.addListener(listener)
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+        player.prepare()
+        player.playWhenReady = true
         onDispose {
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
             player.removeListener(listener)
             player.release()
         }
@@ -122,4 +132,5 @@ fun isAudioFile(extension: String): Boolean =
     extension.lowercase() in setOf("mp3", "m4a", "wav", "ogg", "flac", "aac", "opus", "amr", "mid", "midi")
 
 fun isPlayableMediaFile(file: File): Boolean =
-    file.isFile && (isVideoFile(file.extension) || isAudioFile(file.extension))
+    file.isFile && !Files.isSymbolicLink(file.toPath()) &&
+        (isVideoFile(file.extension) || isAudioFile(file.extension))
