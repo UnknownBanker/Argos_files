@@ -1,5 +1,7 @@
 # Argos Files — Roadmap
 
+A source-based gap audit is maintained in [GAP_AUDIT.md](GAP_AUDIT.md). It separates implemented source features from work still requiring implementation or verification.
+
 ## Foundation
 - [x] Create dedicated development branch `rebuild/argos-files`.
 - [x] Set Apache License 2.0.
