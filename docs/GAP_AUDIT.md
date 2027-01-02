@@ -34,10 +34,9 @@ These features still require quality and device verification; their presence in 
 ## 2. Confirmed gaps from source inspection
 
 ### App identity and Android resources
-- No launcher icon resources are present under `app/src/main/res`; that directory currently contains only `xml/file_paths.xml`.
-- The manifest does not set `android:icon` or `android:roundIcon`.
-- The uploaded icon archive has not been integrated into the Android resource tree.
-- No dedicated adaptive icon foreground/background or themed icon resources are present.
+- Adaptive launcher and round-icon XML resources are now present and referenced by the manifest.
+- The supplied folder artwork has been recreated as an Android VectorDrawable foreground with a solid teal adaptive-icon background; the original PNG/SVG files themselves are not stored in the repository.
+- A dedicated monochrome themed icon layer is not yet present.
 - No dedicated branded splash-screen implementation is present.
 
 ### MediaStore experience
@@ -121,7 +120,7 @@ These features still require quality and device verification; their presence in 
 
 ## 8. Explicit status
 
-- Launcher icon: **not integrated**.
+- Launcher icon: **adaptive and round icon resources integrated in source; build/device appearance verification pending**.
 - MediaStore in-app preview/player: **not implemented**.
 - Settings screen and user-facing theme preferences: **not implemented**.
 - Existing file-browser/media/archive features: **present in source; verification outstanding**.
