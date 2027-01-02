@@ -36,7 +36,8 @@ A source-based gap audit is maintained in [GAP_AUDIT.md](GAP_AUDIT.md). It separ
 - [x] Starred items/bookmarks.
 - [x] Create files/folders, rename, delete, details and multi-selection.
 - [x] Copy and move operations with byte-based progress reporting.
-- [ ] Add a dedicated monochrome themed launcher icon and verify adaptive-icon masking on representative launchers.
+- [x] Add a dedicated monochrome themed launcher icon.
+- [ ] Verify adaptive-icon masking on representative launchers.
 - [ ] Match the supplied Files by Google reference screenshot more closely: toolbar spacing, storage summary, recent tiles, category sizing, folder rows, FAB and bottom navigation.
 - [ ] Capture and compare screenshots on the same device size/density; tune typography, paddings, icon sizes and system-bar insets.
 - [ ] Verify browse screen on narrow, large and landscape displays.
