@@ -49,8 +49,9 @@ fun MediaImagePreviewDialog(
             runCatching {
                 val resolver = context.contentResolver
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                resolver.openInputStream(entry.uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                val boundsStream = resolver.openInputStream(entry.uri)
                     ?: error("Image could not be opened.")
+                boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
                 if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
                 var sampleSize = 1
                 while (bounds.outWidth / sampleSize > 2048 || bounds.outHeight / sampleSize > 2048) {
