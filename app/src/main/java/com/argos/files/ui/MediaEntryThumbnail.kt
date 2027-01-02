@@ -75,8 +75,8 @@ fun MediaEntryThumbnail(entry: MediaEntry) {
                 Icon(
                     imageVector = when (entry.kind) {
                         MediaKind.IMAGE -> ImageIcon
-                        MediaKind.VIDEO -> VideoFile
-                        MediaKind.AUDIO -> AudioFile
+                        MediaKind.VIDEO -> Icons.Default.VideoFile
+                        MediaKind.AUDIO -> Icons.Default.AudioFile
                     },
                     contentDescription = null
                 )
