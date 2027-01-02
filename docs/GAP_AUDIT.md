@@ -46,9 +46,11 @@ These features still require quality and device verification; their presence in 
 - Content-URI preview/player behavior still requires build, automated and physical-device verification.
 
 ### Settings and appearance
-- A dedicated Settings screen/navigation destination is not present in the current UI navigation.
-- Light and dark color schemes are defined, but `MainActivity` explicitly invokes the theme with `darkTheme = false`; no user-facing theme switch is wired.
-- No preferences UI is present for sorting defaults, view mode, hidden files, history, storage behavior or playback preferences.
+- A Settings dialog is now available from the file-browser overflow menu.
+- Hidden-file visibility, list/grid mode, sort field and sort direction are persisted with app-private SharedPreferences.
+- A dedicated full-page Settings destination is not present.
+- Light and dark color schemes are defined, but `MainActivity` explicitly invokes the theme with `darkTheme = false`; no user-facing theme switch is wired. The current browser also uses several hard-coded light colors, so dark mode requires a broader color-system refactor before it can be exposed safely.
+- Preferences for history retention, storage behavior and playback are not yet available.
 
 ### UI architecture and polish
 - `ArgosApp.kt` is a large single Compose source file (about 1,548 lines / 85 KB at audit time) containing app entry, permission flows, media-only screen, browser state, navigation and multiple dialogs.
@@ -109,7 +111,7 @@ These features still require quality and device verification; their presence in 
 
 1. Integrate the approved Argos launcher icon and adaptive/themed icon resources; set manifest icon metadata.
 2. Complete MediaStore content-URI image preview and Media3 playback; add thumbnails and proper empty/error/loading states.
-3. Add Settings/preferences and wire the existing light/dark theme support.
+3. Expand Settings preferences and refactor the color system before exposing a working light/dark theme switch.
 4. Refactor the oversized `ArgosApp.kt` into focused navigation, screen, state and dialog files without behavior regressions.
 5. Add Compose UI/instrumentation tests for navigation, permissions, selection and critical file actions.
 6. Complete security/data-integrity test cases and platform/device verification.
