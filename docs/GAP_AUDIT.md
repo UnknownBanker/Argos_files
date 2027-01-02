@@ -36,7 +36,7 @@ These features still require quality and device verification; their presence in 
 ### App identity and Android resources
 - Adaptive launcher and round-icon XML resources are now present and referenced by the manifest.
 - The supplied folder artwork has been recreated as an Android VectorDrawable foreground with a solid teal adaptive-icon background; the original PNG/SVG files themselves are not stored in the repository.
-- A dedicated monochrome themed icon layer is not yet present.
+- A dedicated monochrome themed icon layer is now included in both adaptive launcher resources; launcher rendering still needs device verification.
 - No dedicated branded splash-screen implementation is present.
 
 ### MediaStore experience
