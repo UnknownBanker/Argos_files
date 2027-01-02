@@ -4,6 +4,7 @@ import android.Manifest
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.content.ClipData
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -61,6 +62,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material.icons.filled.ViewList
@@ -124,6 +126,9 @@ private val SurfaceTone = Color(0xFFF8F9FA)
 private val Line = Color(0xFFE8EAED)
 
 private enum class FileSort { NAME, MODIFIED, SIZE }
+
+private fun fileSortFromPreference(value: String): FileSort =
+    runCatching { FileSort.valueOf(value) }.getOrDefault(FileSort.NAME)
 private enum class MainTab { CLEAN, BROWSE, SHARE }
 
 @Composable
@@ -373,13 +378,15 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var historyRecords by remember(recentRepository) { mutableStateOf(recentRepository.history()) }
     var historyDialogOpen by remember { mutableStateOf(false) }
     var starredItems by remember(bookmarksRepository) { mutableStateOf(bookmarksRepository.list()) }
+    val preferences = remember(context) { context.getSharedPreferences("argos_file_preferences", Context.MODE_PRIVATE) }
+    var showHidden by remember(preferences) { mutableStateOf(preferences.getBoolean("show_hidden", false)) }
+    var isGridView by remember(preferences) { mutableStateOf(preferences.getBoolean("grid_view", false)) }
+    var sort by remember(preferences) { mutableStateOf(fileSortFromPreference(preferences.getString("sort_order", "NAME").orEmpty())) }
+    var sortAscending by remember(preferences) { mutableStateOf(preferences.getBoolean("sort_ascending", true)) }
+    var settingsDialogOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var activeCategory by remember { mutableStateOf<FileCategory?>(null) }
     var searchOpen by remember { mutableStateOf(false) }
-    var showHidden by remember { mutableStateOf(false) }
-    var isGridView by remember { mutableStateOf(false) }
-    var sort by remember { mutableStateOf(FileSort.NAME) }
-    var sortAscending by remember { mutableStateOf(true) }
     var refreshVersion by remember { mutableStateOf(0) }
     var menuOpen by remember { mutableStateOf(false) }
     var storageDialogOpen by remember { mutableStateOf(false) }
@@ -398,6 +405,11 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
     var textEditorFile by remember { mutableStateOf<File?>(null) }
     var previewArchive by remember { mutableStateOf<File?>(null) }
     var selectedTab by remember { mutableStateOf(MainTab.BROWSE) }
+
+    LaunchedEffect(showHidden) { preferences.edit().putBoolean("show_hidden", showHidden).apply() }
+    LaunchedEffect(isGridView) { preferences.edit().putBoolean("grid_view", isGridView).apply() }
+    LaunchedEffect(sort) { preferences.edit().putString("sort_order", sort.name).apply() }
+    LaunchedEffect(sortAscending) { preferences.edit().putBoolean("sort_ascending", sortAscending).apply() }
 
     LaunchedEffect(viewModel, currentDirectory, refreshVersion, permissionCheck, query, showHidden, activeCategory) {
         viewModel.load(currentDirectory, query.trim(), showHidden, activeCategory)
@@ -576,6 +588,11 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                             text = { Text("History") },
                             onClick = { historyDialogOpen = true; menuOpen = false },
                             leadingIcon = { Icon(Icons.Default.History, null) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Settings") },
+                            onClick = { settingsDialogOpen = true; menuOpen = false },
+                            leadingIcon = { Icon(Icons.Default.Settings, null) }
                         )
                         DropdownMenuItem(text = { Text("Refresh") }, onClick = { storageLocations = StorageLocationRepository(context).listLocations(); reload(); menuOpen = false }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
                     }
@@ -1084,6 +1101,19 @@ private fun FileBrowser(repository: LocalFileRepository, permissionCheck: Int) {
                 recentFiles = recentRepository.list()
                 historyRecords = recentRepository.history()
             }
+        )
+    }
+    if (settingsDialogOpen) {
+        SettingsDialog(
+            showHiddenFiles = showHidden,
+            gridView = isGridView,
+            sortOrder = sort.name,
+            ascending = sortAscending,
+            onShowHiddenChange = { showHidden = it },
+            onGridViewChange = { isGridView = it },
+            onSortOrderChange = { sort = fileSortFromPreference(it) },
+            onAscendingChange = { sortAscending = it },
+            onDismiss = { settingsDialogOpen = false }
         )
     }
     previewImage?.let { imageFile ->
