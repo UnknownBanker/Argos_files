@@ -42,7 +42,7 @@ These features still require quality and device verification; their presence in 
 ### MediaStore experience
 - MediaStore image items now open an internal sampled-bitmap preview from their content URI.
 - MediaStore video/audio items now open the Media3 player directly from their content URI.
-- Media-only rows still show generic category icons rather than image/video thumbnails.
+- Media-only rows now load image/video thumbnails, with category icons as fallback; thumbnail behavior still needs device verification.
 - Content-URI preview/player behavior still requires build, automated and physical-device verification.
 
 ### Settings and appearance
