@@ -43,14 +43,29 @@ import java.nio.file.Files
 
 @Composable
 fun MediaPlayerDialog(file: File, onDismiss: () -> Unit) {
+    MediaPlayerDialog(
+        uri = Uri.fromFile(file),
+        title = file.name,
+        isVideo = isVideoFile(file.extension),
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+fun MediaPlayerDialog(
+    uri: Uri,
+    title: String,
+    isVideo: Boolean,
+    onDismiss: () -> Unit
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val player = remember(context, file) {
+    val player = remember(context, uri) {
         ExoPlayer.Builder(context)
             .setAudioAttributes(AudioAttributes.DEFAULT, true)
             .setHandleAudioBecomingNoisy(true)
             .build()
-            .apply { setMediaItem(MediaItem.fromUri(Uri.fromFile(file))) }
+            .apply { setMediaItem(MediaItem.fromUri(uri)) }
     }
     var playbackError by remember(player) { mutableStateOf<String?>(null) }
 
@@ -101,14 +116,14 @@ fun MediaPlayerDialog(file: File, onDismiss: () -> Unit) {
                 Row {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            file.name,
+                            title,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            if (isVideoFile(file.extension)) "Video" else "Audio",
+                            if (isVideo) "Video" else "Audio",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
