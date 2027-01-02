@@ -40,11 +40,10 @@ These features still require quality and device verification; their presence in 
 - No dedicated branded splash-screen implementation is present.
 
 ### MediaStore experience
-- Media-only rows currently open media through an external Android viewer.
-- The in-app image preview accepts `File`, not MediaStore content URIs.
-- The Media3 dialog accepts `File`, not MediaStore content URIs.
-- Media-only rows show generic category icons rather than image/video thumbnails.
-- No media-specific preview/player state is connected in `MediaOnlyScreen`.
+- MediaStore image items now open an internal sampled-bitmap preview from their content URI.
+- MediaStore video/audio items now open the Media3 player directly from their content URI.
+- Media-only rows still show generic category icons rather than image/video thumbnails.
+- Content-URI preview/player behavior still requires build, automated and physical-device verification.
 
 ### Settings and appearance
 - A dedicated Settings screen/navigation destination is not present in the current UI navigation.
@@ -121,7 +120,7 @@ These features still require quality and device verification; their presence in 
 ## 8. Explicit status
 
 - Launcher icon: **adaptive and round icon resources integrated in source; build/device appearance verification pending**.
-- MediaStore in-app preview/player: **not implemented**.
+- MediaStore in-app image preview and Media3 playback: **implemented in source; build/device verification pending**.
 - Settings screen and user-facing theme preferences: **not implemented**.
 - Existing file-browser/media/archive features: **present in source; verification outstanding**.
 - Current-head successful build/test/APK: **not verified by this audit**.
