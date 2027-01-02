@@ -50,7 +50,7 @@ A source-based gap audit is maintained in [GAP_AUDIT.md](GAP_AUDIT.md). It separ
 - [x] Image preview and bounded UTF-8 text editor.
 - [x] Local audio/video playback using AndroidX Media3.
 - [x] Open unsupported file types through Android intents.
-- [ ] Add MediaStore image/video thumbnail previews to media rows.
+- [x] Add MediaStore image/video thumbnail previews to media rows (with legacy thumbnail fallback).
 - [ ] Verify MediaStore queries with full and selected-media grants on Android 13/14+ devices, including permission revocation and re-selection.
 - [ ] Verify media playback, image preview, text editing and sharing on physical devices.
 - [ ] Review edge cases for large images, malformed text and unsupported media codecs.
