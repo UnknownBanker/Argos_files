@@ -243,8 +243,9 @@ private fun MediaOnlyScreen(
     onRequestMedia: (MediaKind) -> Unit,
     onRequestStorageAccess: () -> Unit
 ) {
-    val context = LocalContext.current
     var selectedKind by remember { mutableStateOf(MediaKind.IMAGE) }
+    var previewEntry by remember { mutableStateOf<MediaEntry?>(null) }
+    var playbackEntry by remember { mutableStateOf<MediaEntry?>(null) }
     var entries by remember { mutableStateOf<List<MediaEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -306,13 +307,10 @@ private fun MediaOnlyScreen(
                     items(entries, key = { "${it.kind.name}:${it.id}" }) { entry ->
                         Surface(
                             color = SurfaceTone, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().clickable {
-                                runCatching {
-                                    val mime = entry.mimeType ?: when (entry.kind) {
-                                        MediaKind.IMAGE -> "image/*"; MediaKind.VIDEO -> "video/*"; MediaKind.AUDIO -> "audio/*"
-                                    }
-                                    val intent = Intent(Intent.ACTION_VIEW).setDataAndType(entry.uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    context.startActivity(Intent.createChooser(intent, "Open media"))
-                                }.onFailure { Toast.makeText(context, "No app can open this media", Toast.LENGTH_SHORT).show() }
+                                when (entry.kind) {
+                                    MediaKind.IMAGE -> previewEntry = entry
+                                    MediaKind.VIDEO, MediaKind.AUDIO -> playbackEntry = entry
+                                }
                             }
                         ) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -330,6 +328,17 @@ private fun MediaOnlyScreen(
                 }
             }
         }
+    }
+    previewEntry?.let { entry ->
+        MediaImagePreviewDialog(entry = entry, onDismiss = { previewEntry = null })
+    }
+    playbackEntry?.let { entry ->
+        MediaPlayerDialog(
+            uri = entry.uri,
+            title = entry.displayName,
+            isVideo = entry.kind == MediaKind.VIDEO,
+            onDismiss = { playbackEntry = null }
+        )
     }
 }
 
