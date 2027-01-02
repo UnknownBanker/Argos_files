@@ -314,10 +314,7 @@ private fun MediaOnlyScreen(
                             }
                         ) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    when (entry.kind) { MediaKind.IMAGE -> Icons.Default.Image; MediaKind.VIDEO -> Icons.Default.VideoFile; MediaKind.AUDIO -> Icons.Default.AudioFile },
-                                    contentDescription = null, tint = Blue, modifier = Modifier.size(28.dp)
-                                )
+                                MediaEntryThumbnail(entry)
                                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                     Text(entry.displayName, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text("${formatBytes(entry.sizeBytes)} · ${formatDate(entry.modifiedAtMillis)}", color = Muted, style = MaterialTheme.typography.labelSmall)
