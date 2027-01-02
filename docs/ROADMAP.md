@@ -21,7 +21,8 @@ A source-based gap audit is maintained in [GAP_AUDIT.md](GAP_AUDIT.md). It separ
 - [x] Add a separate MediaStore model and read-only repository for shared images, videos and audio.
 - [x] Declare Android 13 granular media permissions and Android 14 selected-visual-media permission; retain legacy read permission through Android 12L.
 - [x] Add runtime media-permission requests and a media-only entry path that works without All files access.
-- [ ] Connect MediaStore items to the in-app image preview and Media3 playback using content URIs; current media rows open through Android's external viewer.
+- [x] Connect MediaStore image items to an internal sampled-bitmap preview using content URIs.
+- [x] Connect MediaStore video/audio items to the in-app Media3 player using content URIs.
 - [ ] Verify permission grant, denial, returning from settings and revocation on physical devices.
 - [ ] Verify legacy permission behavior on Android 8 and 9.
 - [ ] Verify removable SD/USB storage behavior across representative device vendors.
@@ -48,6 +49,7 @@ A source-based gap audit is maintained in [GAP_AUDIT.md](GAP_AUDIT.md). It separ
 - [x] Image preview and bounded UTF-8 text editor.
 - [x] Local audio/video playback using AndroidX Media3.
 - [x] Open unsupported file types through Android intents.
+- [ ] Add MediaStore image/video thumbnail previews to media rows.
 - [ ] Verify MediaStore queries with full and selected-media grants on Android 13/14+ devices, including permission revocation and re-selection.
 - [ ] Verify media playback, image preview, text editing and sharing on physical devices.
 - [ ] Review edge cases for large images, malformed text and unsupported media codecs.
